@@ -1946,7 +1946,7 @@ components:
     ItemTemplate:
       type: object
       additionalProperties: false
-      required: [id, code, name, description, class_id, slot, required_level, quality, icon, stats]
+      required: [id, code, name, description, class_id, slot, required_level, quality, icon, weapon_damage, stats]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         code: { type: string }
@@ -1957,6 +1957,7 @@ components:
         required_level: { type: integer, minimum: 1 }
         quality: { type: string, enum: [standard, premium, prototype, artifact, legendary] }
         icon: { type: string }
+        weapon_damage: { type: integer, format: int32, minimum: 0, description: 'Base weapon damage, separate from stat bonuses; zero for non-weapons.' }
         stats: { $ref: '#/components/schemas/ItemStats' }
     Merchant:
       type: object
@@ -2056,7 +2057,7 @@ components:
     AttributeSummary:
       type: object
       additionalProperties: false
-      required: [base, equipment, total, base_hp, hp, health_bonus, damage_bonus, healing_bonus, armor_reduction, secondary]
+      required: [base, equipment, total, base_hp, hp, health_bonus, damage_bonus, healing_bonus, weapon_damage, force_tech_damage_bonus, force_tech_healing_bonus, armor_reduction, secondary]
       properties:
         base: { $ref: '#/components/schemas/ItemStats' }
         equipment: { $ref: '#/components/schemas/ItemStats' }
@@ -2066,6 +2067,9 @@ components:
         health_bonus: { type: integer, format: int32, minimum: 0 }
         damage_bonus: { type: integer, format: int32, minimum: 0 }
         healing_bonus: { type: integer, format: int32, minimum: 0 }
+        weapon_damage: { type: integer, format: int32, minimum: 0 }
+        force_tech_damage_bonus: { type: integer, format: int32, minimum: 0 }
+        force_tech_healing_bonus: { type: integer, format: int32, minimum: 0 }
         armor_reduction: { type: number, minimum: 0, maximum: 100, description: Armor mitigation in percent }
         secondary: { $ref: '#/components/schemas/SecondaryAttributes' }
     SecondaryAttributes:
@@ -2476,6 +2480,9 @@ components:
         actor: { type: string, enum: [player, npc, system] }
         ability_code: { type: string }
         ability_name: { type: string }
+        attack_type:
+          allOf: [{ $ref: '#/components/schemas/AttackType' }]
+          description: Attack category; absent for historical and non-ability events.
         damage: { type: integer, format: int32, minimum: 0 }
         healing: { type: integer, format: int32, minimum: 0 }
         outcome: { type: string, enum: [hit, miss, dodged, critical, shielded], description: Absent for legacy and non-damaging events }
@@ -2515,16 +2522,20 @@ components:
         abilities:
           type: array
           items: { $ref: '#/components/schemas/LearnedAbility' }
+    AttackType:
+      type: string
+      enum: [melee, ranged, force, tech]
     LearnedAbility:
       type: object
       additionalProperties: false
-      required: [id, code, name, description, icon, damage, heal, mp_cost, cooldown_ms, ready_at, availability]
+      required: [id, code, name, description, icon, attack_type, damage, heal, mp_cost, cooldown_ms, ready_at, availability]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         code: { type: string }
         name: { type: string }
         description: { type: string }
         icon: { type: string, nullable: true }
+        attack_type: { $ref: '#/components/schemas/AttackType' }
         damage:
           type: integer
           format: int32

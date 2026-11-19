@@ -399,6 +399,7 @@ try {
   const selectedClass = catalog.classes.find(item => item.id === selected.class_id)
   const selectedFaction = catalog.factions.find(item => item.id === selected.faction_id)
   await waitFor(first, `document.querySelector('.character-identity')?.textContent.includes(${JSON.stringify(selectedClass.name)})`, 'profile catalog identity')
+  await waitFor(first, `document.querySelector('[data-weapon-damage] dd')?.textContent === '2'`, 'new character has their starting weapon equipped')
   const profileText = await evaluate(first, `document.querySelector('main').innerText`)
   assert(profileText.includes(selectedFaction.name), 'Profile must resolve the character faction from the catalog')
   assert(profileText.includes(`Опыт: ${selected.experience}`), 'Profile must show actual accumulated experience')

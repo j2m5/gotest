@@ -13,13 +13,13 @@ func NewItemRepository(pool *pgxpool.Pool) *ItemRepository { return &ItemReposit
 
 const itemColumns = `t.id,t.code,t.name,t.description,t.class_id,t.slot,t.required_level,t.quality,t.icon,
  t.mastery,t.endurance,t.power,t.force_tech_power,t.accuracy,t.alacrity,t.critical,t.defense,t.shield,t.absorption,t.armor_rating,
- t.source_url,t.source_id`
+ t.source_url,t.source_id,t.weapon_damage`
 
 func itemScanDestinations(t *item.Template) []any {
 	return []any{&t.ID, &t.Code, &t.Name, &t.Description, &t.ClassID, &t.Slot, &t.RequiredLevel, &t.Quality, &t.Icon,
 		&t.Stats.Mastery, &t.Stats.Endurance, &t.Stats.Power, &t.Stats.ForceTechPower, &t.Stats.Accuracy,
 		&t.Stats.Alacrity, &t.Stats.Critical, &t.Stats.Defense, &t.Stats.Shield, &t.Stats.Absorption, &t.Stats.ArmorRating,
-		&t.SourceURL, &t.SourceID}
+		&t.SourceURL, &t.SourceID, &t.WeaponDamage}
 }
 
 // CatalogForClass reads definitions without changing character stats or inventory.

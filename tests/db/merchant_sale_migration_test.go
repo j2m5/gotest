@@ -71,7 +71,8 @@ func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 		t.Fatal(err)
 	}
 	wants := map[string]int64{"premium:chest": 7, "premium:hands": 5, "premium:feet": 5,
-		"prototype:chest": 12, "prototype:hands": 8, "prototype:feet": 8}
+		"prototype:chest": 12, "prototype:hands": 8, "prototype:feet": 8,
+		"premium:main_hand": 6, "prototype:main_hand": 9}
 	groups := 0
 	for rows.Next() {
 		var quality, slot string
@@ -87,11 +88,11 @@ func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 		groups++
 	}
 	rows.Close()
-	if err = rows.Err(); err != nil || groups != 6 {
+	if err = rows.Err(); err != nil || groups != len(wants) {
 		t.Fatal(groups, err)
 	}
 	mustExec(t, ctx, s, `UPDATE merchant_buy_prices SET active=false,price_credits=99
- WHERE item_template_id=(SELECT id FROM item_templates WHERE code='sith_warrior_vendor_chest')`)
+ WHERE item_template_id IN (SELECT id FROM item_templates WHERE code IN ('sith_warrior_vendor_chest','sith_warrior_trophy_weapon'))`)
 	const snapshot = `SELECT jsonb_agg(to_jsonb(t) ORDER BY merchant_id,item_template_id)::text FROM merchant_buy_prices t`
 	var before, after string
 	if err = s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {

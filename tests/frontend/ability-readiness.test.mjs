@@ -34,3 +34,16 @@ test('wall clock changes cannot skip a cooldown', t => {
   t.mock.method(Date, 'now', () => 1e15)
   assert.equal(projectActions(loadout(), 500)[0].remainingMs, 500)
 })
+
+test('each ability preserves its attack type and own cooldown independently of the global cooldown', () => {
+  const source = loadout()
+  source.abilities[0].attack_type = 'melee'
+  source.abilities.push({ ...source.abilities[0], id: 2, attack_type: 'force', cooldown_ms: 8000, ready_at: null })
+  const actions = projectActions(source, 0)
+  assert.equal(actions[0].attackType, 'melee')
+  assert.equal(actions[0].cooldownMs, 1000)
+  assert.equal(actions[1].attackType, 'force')
+  assert.equal(actions[1].cooldownMs, 8000)
+  assert.equal(actions[1].reason, 'global_cooldown')
+  assert.equal(projectActions(source, 1500)[1].ready, true)
+})

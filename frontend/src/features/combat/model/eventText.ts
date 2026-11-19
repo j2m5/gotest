@@ -1,5 +1,6 @@
 import type { BattleEvent } from './types'
 import { formatAmount } from '../../wallet/format.ts'
+import { attackTypeLabels } from '../../../entities/character/attackType.ts'
 
 function attackOutcome(event: BattleEvent) {
   const player = event.kind === 'player_ability'
@@ -13,10 +14,11 @@ function attackOutcome(event: BattleEvent) {
 }
 
 export function eventText(event: BattleEvent, name: string) {
+  const type = event.attack_type ? ` Тип: ${attackTypeLabels[event.attack_type]}.` : ''
   switch (event.kind) {
     case 'started': return `Начался бой: ${name}.`
-    case 'npc_ability': return `${name}: ${event.ability_name}.${attackOutcome(event)} Вы получили ${event.damage} урона.`
-    case 'player_ability': return `Вы: ${event.ability_name}.${attackOutcome(event)}${event.damage || event.outcome ? ` Урон: ${event.damage}.` : ''}${event.healing_critical ? ' Критическое лечение.' : ''}${event.healing || event.healing_critical ? ` Восстановлено здоровья: ${event.healing}.` : ''}`
+    case 'npc_ability': return `${name}: ${event.ability_name}.${type}${attackOutcome(event)} Вы получили ${event.damage} урона.`
+    case 'player_ability': return `Вы: ${event.ability_name}.${type}${attackOutcome(event)}${event.damage || event.outcome ? ` Урон: ${event.damage}.` : ''}${event.healing_critical ? ' Критическое лечение.' : ''}${event.healing || event.healing_critical ? ` Восстановлено здоровья: ${event.healing}.` : ''}`
     case 'won': return `Победа! Опыт: +${formatAmount(event.experience)}, кредиты: +${formatAmount(event.credits)}.${event.loot ? ` Добыча: ${event.loot.template.name}.` : ''}`
     case 'retreated': return 'Вы отступили. Противник восстановил здоровье.'
     case 'defeated': return 'Поражение. Здоровье продолжает восстанавливаться.'

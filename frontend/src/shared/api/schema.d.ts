@@ -1435,6 +1435,11 @@ export interface components {
             /** @enum {string} */
             quality: "standard" | "premium" | "prototype" | "artifact" | "legendary";
             icon: string;
+            /**
+             * Format: int32
+             * @description Base weapon damage, separate from stat bonuses; zero for non-weapons.
+             */
+            weapon_damage: number;
             stats: components["schemas"]["ItemStats"];
         };
         Merchant: {
@@ -1522,6 +1527,12 @@ export interface components {
             damage_bonus: number;
             /** Format: int32 */
             healing_bonus: number;
+            /** Format: int32 */
+            weapon_damage: number;
+            /** Format: int32 */
+            force_tech_damage_bonus: number;
+            /** Format: int32 */
+            force_tech_healing_bonus: number;
             /** @description Armor mitigation in percent */
             armor_reduction: number;
             secondary: components["schemas"]["SecondaryAttributes"];
@@ -1783,6 +1794,8 @@ export interface components {
             actor: "player" | "npc" | "system";
             ability_code: string;
             ability_name: string;
+            /** @description Attack category; absent for historical and non-ability events. */
+            attack_type?: components["schemas"]["AttackType"];
             /** Format: int32 */
             damage: number;
             /** Format: int32 */
@@ -1834,6 +1847,8 @@ export interface components {
             global_cooldown_ms: number;
             abilities: components["schemas"]["LearnedAbility"][];
         };
+        /** @enum {string} */
+        AttackType: "melee" | "ranged" | "force" | "tech";
         LearnedAbility: {
             /** Format: int32 */
             id: number;
@@ -1841,6 +1856,7 @@ export interface components {
             name: string;
             description: string;
             icon: string | null;
+            attack_type: components["schemas"]["AttackType"];
             /**
              * Format: int32
              * @description Base damage amount; combat applies attacker and target formulas.

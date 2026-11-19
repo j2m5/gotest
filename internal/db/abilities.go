@@ -16,15 +16,16 @@ func NewAbilityRepository(pool *pgxpool.Pool) *AbilityRepository {
 }
 
 const learnedAbilitiesQuery = `SELECT a.id,a.code,a.name,COALESCE(a.description,''),a.icon,
- a.damage,a.heal,a.mp_cost,a.cooldown_ms,ca.ready_at FROM character_abilities ca
+ a.damage,a.heal,a.mp_cost,a.cooldown_ms,COALESCE(p.attack_type,'melee'),ca.ready_at FROM character_abilities ca
  JOIN characters c ON c.id=ca.character_id
  JOIN class_abilities allowed ON allowed.class_id=c.class_id AND allowed.ability_id=ca.ability_id
- JOIN abilities a ON a.id=ca.ability_id WHERE ca.character_id=$1 `
+ JOIN abilities a ON a.id=ca.ability_id LEFT JOIN ability_attack_types p ON p.ability_id=a.id
+ WHERE ca.character_id=$1 `
 
 func scanOwnedAbility(row pgx.Row) (ability.Owned, error) {
 	var owned ability.Owned
 	err := row.Scan(&owned.ID, &owned.Code, &owned.Name, &owned.Description, &owned.Icon,
-		&owned.Damage, &owned.Heal, &owned.MPCost, &owned.CooldownMS, &owned.ReadyAt)
+		&owned.Damage, &owned.Heal, &owned.MPCost, &owned.CooldownMS, &owned.AttackType, &owned.ReadyAt)
 	return owned, err
 }
 

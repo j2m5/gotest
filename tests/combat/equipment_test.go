@@ -1,12 +1,14 @@
 package combat_test
 
 import (
+	"gotest/internal/ability"
 	"gotest/internal/combat"
 	"testing"
 )
 
 func TestEquipmentCombatUsesArmorAndCalculatorBonuses(t *testing.T) {
 	f := engineFrame(t)
+	f.Power, f.Mastery = 10, 10
 	if f.Rules.Version != 2 {
 		t.Fatalf("new encounter rules version %d", f.Rules.Version)
 	}
@@ -22,7 +24,7 @@ func TestEquipmentCombatUsesArmorAndCalculatorBonuses(t *testing.T) {
 	}
 	f.Rules.ArmorRating = 100
 	f.Resources.Health.Current = 50
-	_, event, err := combat.PlayerEffect(f, 15, 10, 10, 10, "hit", "Hit", f.Battle.CreatedAt)
+	_, event, err := combat.PlayerEffect(f, ability.Definition{Damage: 15, Heal: 10, Code: "hit", Name: "Hit"}, f.Battle.CreatedAt)
 	if err != nil || event.Damage != 10 || event.Healing != 14 {
 		t.Fatalf("calculator coefficients: %+v %v", event, err)
 	}
@@ -30,6 +32,7 @@ func TestEquipmentCombatUsesArmorAndCalculatorBonuses(t *testing.T) {
 
 func TestEquipmentCombatRetainsLegacyRuleExecution(t *testing.T) {
 	f := engineFrame(t)
+	f.Power, f.Mastery = 10, 10
 	f.Rules.Version = 1
 	f.Rules.Defense = 100
 	f.Rules.ArmorRating = 0
@@ -40,7 +43,7 @@ func TestEquipmentCombatRetainsLegacyRuleExecution(t *testing.T) {
 		t.Fatalf("legacy defense: %+v %v", events, err)
 	}
 	f.Resources.Health.Current = 50
-	_, event, err := combat.PlayerEffect(f, 15, 10, 10, 10, "hit", "Hit", f.Battle.CreatedAt)
+	_, event, err := combat.PlayerEffect(f, ability.Definition{Damage: 15, Heal: 10, Code: "hit", Name: "Hit"}, f.Battle.CreatedAt)
 	if err != nil || event.Damage != 9 || event.Healing != 13 {
 		t.Fatalf("legacy coefficients: %+v %v", event, err)
 	}

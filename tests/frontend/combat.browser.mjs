@@ -69,6 +69,18 @@ try {
   await wait(s,"!!document.querySelector('[data-event-kind=npc_ability]')",'autonomous NPC attack')
   await command('Page.reload',{},s)
   await wait(s,"!!document.querySelector('.ability-bar button[aria-disabled=false]')",'active battle restored')
+  const loadout = await request(s, '/api/abilities?character_id=2')
+  assert.equal(loadout.status, 200)
+  assert.equal(loadout.body.abilities.length, 2, 'both class abilities are learned')
+  const typeLabels = { melee: 'Ближний бой', ranged: 'Дальний бой', force: 'Сила', tech: 'Технологии' }
+  for (const ability of loadout.body.abilities) {
+    const control = await evaluate(s, `(()=>{const b=document.querySelector('[data-ability-id="${ability.id}"]');return {text:b.textContent,label:b.getAttribute('aria-label')}})()`)
+    assert(control.text.includes(typeLabels[ability.attack_type]), 'readable attack type')
+    assert(control.text.includes(`Энергия: ${ability.mp_cost}`), 'own energy cost')
+    assert(control.text.includes(`Откат: ${(ability.cooldown_ms / 1000).toLocaleString('ru-RU')} с`), 'own cooldown')
+    assert(control.label.includes(typeLabels[ability.attack_type]), 'accessible attack type')
+    assert(control.label.includes(`Базовый урон: ${ability.damage}`), 'accessible base damage')
+  }
   assert.equal(await evaluate(s,'location.pathname'),battlePath)
   assert.equal((await request(s,'/api/characters/active','PUT',{character_id:1})).status,200)
   await open(s,battlePath)
@@ -89,6 +101,7 @@ try {
   const first=await request(s,`/api/battles/detail?battle_id=${battleId}&character_id=2`)
   assert.equal(first.body.events.filter(e=>e.kind==='player_ability').length,1,'double click spends only once')
   assert(first.body.character.mp_current<100,'energy spent')
+  assert(typeLabels[first.body.events.find(e=>e.kind==='player_ability').attack_type], 'typed combat event')
   for(const width of [320,375,550]) {
     await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false},s)
     assert(await evaluate(s,'document.documentElement.scrollWidth<=document.documentElement.clientWidth'),'combat overflow '+width)

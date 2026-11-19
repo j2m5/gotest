@@ -12,16 +12,19 @@ var ErrInvalidStats = errors.New("attributes: invalid stats")
 
 // Summary is the calculated contribution of equipment and the resulting combat values.
 type Summary struct {
-	Base           item.Stats `json:"base"`
-	Equipment      item.Stats `json:"equipment"`
-	Total          item.Stats `json:"total"`
-	BaseHP         int        `json:"base_hp"`
-	HP             int        `json:"hp"`
-	HealthBonus    int        `json:"health_bonus"`
-	DamageBonus    int        `json:"damage_bonus"`
-	HealingBonus   int        `json:"healing_bonus"`
-	ArmorReduction float64    `json:"armor_reduction"`
-	Secondary      Secondary  `json:"secondary"`
+	WeaponDamage          int        `json:"weapon_damage"`
+	ForceTechDamageBonus  int        `json:"force_tech_damage_bonus"`
+	ForceTechHealingBonus int        `json:"force_tech_healing_bonus"`
+	Base                  item.Stats `json:"base"`
+	Equipment             item.Stats `json:"equipment"`
+	Total                 item.Stats `json:"total"`
+	BaseHP                int        `json:"base_hp"`
+	HP                    int        `json:"hp"`
+	HealthBonus           int        `json:"health_bonus"`
+	DamageBonus           int        `json:"damage_bonus"`
+	HealingBonus          int        `json:"healing_bonus"`
+	ArmorReduction        float64    `json:"armor_reduction"`
+	Secondary             Secondary  `json:"secondary"`
 }
 
 func fields(s item.Stats) [11]int {
@@ -64,6 +67,14 @@ func BonusHealing(power, mastery int) int {
 	return ceilRatio(17*rating(power), 14*rating(mastery), 100)
 }
 
+func ForceTechBonusDamage(power, mastery, forceTechPower int) int {
+	return ceilRatio(23*(rating(power)+rating(forceTechPower)), 20*rating(mastery), 100)
+}
+
+func ForceTechBonusHealing(power, mastery, forceTechPower int) int {
+	return ceilRatio(17*(rating(power)+rating(forceTechPower)), 14*rating(mastery), 100)
+}
+
 // Calculate validates both stat sets and derives their bounded totals and bonuses.
 func Calculate(base, gear item.Stats, baseHP int) (Summary, error) {
 	b, g := fields(base), fields(gear)
@@ -89,6 +100,7 @@ func Calculate(base, gear item.Stats, baseHP int) (Summary, error) {
 	armor := total.ArmorRating
 	reduction := 100 * float64(armor) / (100 + float64(armor))
 	return Summary{Base: base, Equipment: gear, Total: total, BaseHP: baseHP, HP: baseHP + bonus, HealthBonus: bonus,
+		ForceTechDamageBonus: ForceTechBonusDamage(total.Power, total.Mastery, total.ForceTechPower), ForceTechHealingBonus: ForceTechBonusHealing(total.Power, total.Mastery, total.ForceTechPower),
 		DamageBonus: BonusDamage(total.Power, total.Mastery), HealingBonus: BonusHealing(total.Power, total.Mastery), ArmorReduction: reduction, Secondary: secondary}, nil
 }
 

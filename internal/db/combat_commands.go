@@ -87,7 +87,7 @@ func (r *CombatRepository) Use(ctx context.Context, actor character.Actor, battl
 		if actionErr == nil {
 			f.Resources = resources
 			var event combat.Event
-			f, event, err = combat.PlayerEffect(f, use.Ability.Damage, use.Ability.Heal, f.Power, f.Mastery, use.Ability.Code, use.Ability.Name, at)
+			f, event, err = combat.PlayerEffect(f, use.Ability, at)
 			if err != nil {
 				return nil, err
 			}

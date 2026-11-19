@@ -22,7 +22,7 @@ func TestCombatBrowserFlow(t *testing.T) {
 	}
 	mustExec(t, ctx, s, `UPDATE users SET password=$1`, string(hash))
 	mustExec(t, ctx, s, `INSERT INTO character_abilities(character_id,ability_id) SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id WHERE c.id=2`)
-	mustExec(t, ctx, s, `UPDATE characters SET power=0,mastery=0 WHERE id=2; UPDATE abilities SET damage=20,mp_cost=10,cooldown_ms=1500`)
+	mustExec(t, ctx, s, `UPDATE characters SET power=0,mastery=0 WHERE id=2; UPDATE abilities SET damage=20,mp_cost=10`)
 	var planetID int
 	if err = s.pool.QueryRow(ctx, `SELECT planet_id FROM locations WHERE id=$1`, in.LocationID).Scan(&planetID); err != nil {
 		t.Fatal(err)

@@ -4,6 +4,13 @@ import { eventText } from '../../frontend/src/features/combat/model/eventText.ts
 
 const ability = (kind, fields = {}) => ({ sequence: 2, occurred_at: '2026-11-16T10:00:00Z', kind, ability_name: 'Удар', damage: 0, healing: 0, experience: '0', credits: '0', ...fields })
 
+test('typed combat events show readable attack types while old events keep their text', () => {
+  for (const [attack_type, label] of [['melee', 'Ближний бой'], ['ranged', 'Дальний бой'], ['force', 'Сила'], ['tech', 'Технологии']]) {
+    assert.match(eventText(ability('player_ability', { attack_type, damage: 8 }), 'Дроид'), new RegExp(label))
+    assert.match(eventText(ability('npc_ability', { attack_type, damage: 8 }), 'Дроид'), new RegExp(label))
+  }
+})
+
 test('legacy combat events preserve text when secondary fields are absent', () => {
   assert.equal(eventText(ability('npc_ability', { damage: 12 }), 'Дроид'), 'Дроид: Удар. Вы получили 12 урона.')
   assert.equal(eventText(ability('player_ability', { damage: 8, healing: 4 }), 'Дроид'), 'Вы: Удар. Урон: 8. Восстановлено здоровья: 4.')

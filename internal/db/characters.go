@@ -182,6 +182,9 @@ func (r *CharacterRepository) Create(ctx context.Context, actor character.Actor,
 	if _, err := tx.Exec(ctx, `INSERT INTO character_abilities(character_id,ability_id) SELECT $1,ability_id FROM class_abilities WHERE class_id=$2`, c.ID, c.ClassID); err != nil {
 		return nil, err
 	}
+	if _, err := tx.Exec(ctx, `SELECT grant_starting_weapon($1)`, c.ID); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, characterStorageError(err)
 	}

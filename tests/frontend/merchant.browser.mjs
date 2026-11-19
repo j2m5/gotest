@@ -19,7 +19,7 @@ try {
   await wait(`!!document.querySelector('main a[href="/merchant"]')`, 'merchant home link')
   assert(await evaluate(`!!document.querySelector('main a[href="/inventory"]')`))
   await click('Торговец')
-  await wait(`document.querySelectorAll('.item-list > li').length===3 && [...document.querySelectorAll('.item-card button')].every(b=>!b.disabled)`, 'merchant loaded')
+  await wait(`document.querySelectorAll('.item-list > li').length===4 && [...document.querySelectorAll('.item-card button')].every(b=>!b.disabled)`, 'merchant loaded')
   assert.equal(await evaluate(`document.querySelector('.wallet-strip [data-currency="credits"]').dataset.amount`), '100')
   await wait(`[...document.querySelectorAll('main img')].every(i=>i.complete&&i.naturalWidth>0)`, 'merchant images')
   for (const width of [320, 480]) {
@@ -34,7 +34,7 @@ try {
   // Let the transaction commit, then lose the response in transit.
   const paused = chrome.nextEvent(tab, 'Fetch.requestPaused')
   await chrome.command('Fetch.enable', { patterns: [{ urlPattern: '*/api/merchant/purchase', requestStage: 'Response' }] }, tab)
-  await evaluate(`document.querySelector('.item-card button').click();document.querySelector('.item-card button').click()`)
+  await evaluate(`(() => { const armor=[...document.querySelectorAll('.item-card')].find(card=>card.querySelector('h2')?.textContent==='Походная броня послушника'); armor.querySelector('button').click();armor.querySelector('button').click() })()`)
   const held = await paused
   assert.equal(held.responseStatusCode, 200)
   await chrome.command('Fetch.failRequest', { requestId: held.requestId, errorReason: 'Failed' }, tab)
@@ -42,7 +42,7 @@ try {
   await wait(`document.querySelector('main')?.textContent.includes('Ответ о покупке не получен')`, 'uncertain purchase feedback')
   assert.equal(purchases.length, 1, 'double click does not duplicate command')
   await chrome.command('Page.reload', {}, tab)
-  await wait(`[...document.querySelectorAll('button')].some(b=>b.textContent==='Проверить покупку'&&!b.disabled) && document.querySelectorAll('.item-list > li').length===3`, 'persisted command after reload')
+  await wait(`[...document.querySelectorAll('button')].some(b=>b.textContent==='Проверить покупку'&&!b.disabled) && document.querySelectorAll('.item-list > li').length===4`, 'persisted command after reload')
   assert.equal(purchases.length, 1, 'reload does not automatically repeat payment')
   await click('Проверить покупку')
   await wait(`document.querySelector('main')?.textContent.includes('Покупка подтверждена') && document.querySelector('.wallet-strip [data-currency="credits"]')?.dataset.amount==='70'`, 'safe purchase replay and balance refresh')
@@ -63,7 +63,7 @@ try {
   await evaluate(`window.dispatchEvent(new Event('focus'))`)
   await wait(`document.querySelector('main')?.textContent.includes('Инвентарь пока пуст')`, 'other character has empty inventory')
   await click('К торговцу')
-  await wait(`document.querySelectorAll('.item-list > li').length===3 && document.querySelector('.wallet-strip [data-currency="credits"]')?.dataset.amount==='0'`, 'other character merchant')
+  await wait(`document.querySelectorAll('.item-list > li').length===4 && document.querySelector('.wallet-strip [data-currency="credits"]')?.dataset.amount==='0'`, 'other character merchant')
   assert(await evaluate(`[...document.querySelectorAll('.item-card button')].every(b=>b.disabled)`), 'insufficient balance prevents purchase')
   assert.deepEqual(chrome.exceptions, [])
   console.log('PASS merchant: class offers, images, mobile layout, lost response/reload/manual replay, exact debit, inventory pagination and character isolation')

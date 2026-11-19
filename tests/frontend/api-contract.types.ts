@@ -206,6 +206,7 @@ export async function checkAbilityContract() {
     ability.ready_at?.toUpperCase()
     ability.availability satisfies 'ready' | 'cooldown' | 'global_cooldown' | 'insufficient_energy' | 'defeated'
     ability.mp_cost.toFixed()
+    ability.attack_type satisfies 'melee' | 'ranged' | 'force' | 'tech'
   })
   // @ts-expect-error casting requires an encounter via the combat API
   await apiRequest('post', '/api/abilities', { body: { character_id: 3, ability_id: 1 } })
@@ -252,6 +253,7 @@ export async function checkCombatExecutionContract() {
     event.experience satisfies string
     event.damage.toFixed()
     event.actor satisfies 'player' | 'npc' | 'system'
+    event.attack_type satisfies 'melee' | 'ranged' | 'force' | 'tech' | undefined
   })
   // @ts-expect-error a request key is required for safe retries
   await startBattle(1, { character_id: 3, location_id: 7, npc_spawn_id: 4 })
@@ -281,4 +283,17 @@ export async function checkSaleContract() {
   result.price_credits.toFixed()
   // @ts-expect-error sale calls require the expected account
   await sell({ character_id: 3, item_id: '1', expected_price: '7', request_id: 'sale:4' })
+}
+
+export async function checkAttackEquipmentContract() {
+  const equipment = await apiRequest('get', '/api/equipment', { query: { character_id: 3 } })
+  equipment.attributes.weapon_damage.toFixed()
+  equipment.attributes.force_tech_damage_bonus.toFixed()
+  equipment.attributes.force_tech_healing_bonus.toFixed()
+  equipment.slots.forEach(slot => {
+    if (!slot.item) return
+    slot.item.template.weapon_damage.toFixed()
+    // @ts-expect-error weapon damage belongs to the template, outside additive stats
+    slot.item.template.stats.weapon_damage.toFixed()
+  })
 }

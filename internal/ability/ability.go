@@ -18,6 +18,19 @@ var (
 	ErrDefeated       = errors.New("ability: character has no health")
 )
 
+type AttackType string
+
+const (
+	Melee  AttackType = "melee"
+	Ranged AttackType = "ranged"
+	Force  AttackType = "force"
+	Tech   AttackType = "tech"
+)
+
+func (t AttackType) Valid() bool {
+	return t == Melee || t == Ranged || t == Force || t == Tech
+}
+
 type Availability string
 
 const (
@@ -31,15 +44,16 @@ const (
 // Damage and Heal are base effect amounts, not percentages of weapon damage.
 // The combat module applies the eventual attacker/target formulas.
 type Definition struct {
-	ID          int     `json:"id"`
-	Code        string  `json:"code"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	Icon        *string `json:"icon"`
-	Damage      int     `json:"damage"`
-	Heal        int     `json:"heal"`
-	MPCost      int     `json:"mp_cost"`
-	CooldownMS  int     `json:"cooldown_ms"`
+	AttackType  AttackType `json:"attack_type"`
+	ID          int        `json:"id"`
+	Code        string     `json:"code"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Icon        *string    `json:"icon"`
+	Damage      int        `json:"damage"`
+	Heal        int        `json:"heal"`
+	MPCost      int        `json:"mp_cost"`
+	CooldownMS  int        `json:"cooldown_ms"`
 }
 
 type Owned struct {

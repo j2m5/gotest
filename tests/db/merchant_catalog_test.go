@@ -23,7 +23,7 @@ func TestMerchantCatalogContainsWeakerClassSetsAndPreservesEdits(t *testing.T) {
  v.mastery<n.mastery AND v.endurance<n.endurance AND v.power<n.power AND v.armor_rating<n.armor_rating,
  EXISTS(SELECT 1 FROM loot_table_entries l WHERE l.item_template_id=v.id)
  FROM merchant_offers o JOIN item_templates v ON v.id=o.item_template_id
- JOIN item_templates n ON n.code=replace(v.code,'_vendor_','_starter_')`)
+ JOIN item_templates n ON n.code=replace(v.code,'_vendor_','_starter_') WHERE v.slot IN ('chest','hands','feet')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestMerchantCatalogContainsWeakerClassSetsAndPreservesEdits(t *testing.T) {
 	}
 	service := merchant.NewService(db.NewMerchantRepository(s.pool))
 	catalog, err := service.Catalog(ctx, actor, 1)
-	if err != nil || len(catalog.Offers) != 3 || catalog.CharacterID != 1 {
+	if err != nil || len(catalog.Offers) != 4 || catalog.CharacterID != 1 {
 		t.Fatalf("catalog %+v %v", catalog, err)
 	}
 	for _, o := range catalog.Offers {

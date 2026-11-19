@@ -21,15 +21,13 @@ func lootFixture(t *testing.T, chance int, prepare ...func(executionFixture)) ex
 	s, ctx, actor, other, in := combatFixture(t)
 	mustExec(t, ctx, s, `UPDATE location_npcs SET level=10 WHERE id=(SELECT location_npc_id FROM npc_spawns WHERE id=$1)`, in.NPCSpawnID)
 	mustExec(t, ctx, s, `INSERT INTO npc_loot_tables(location_npc_id,loot_table_id,drop_chance_bp)
- SELECT location_npc_id,(SELECT min(id) FROM loot_tables),$2 FROM npc_spawns WHERE id=$1
- ON CONFLICT(location_npc_id) DO UPDATE SET drop_chance_bp=EXCLUDED.drop_chance_bp`, in.NPCSpawnID, chance)
+ SELECT location_npc_id,(SELECT id FROM loot_tables WHERE code='starter_armor_10'),$2 FROM npc_spawns WHERE id=$1
+ ON CONFLICT(location_npc_id) DO UPDATE SET loot_table_id=EXCLUDED.loot_table_id,drop_chance_bp=EXCLUDED.drop_chance_bp`, in.NPCSpawnID, chance)
 	mustExec(t, ctx, s, `INSERT INTO character_abilities(character_id,ability_id)
  SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id WHERE c.id=2;
  UPDATE abilities SET damage=10000 WHERE id IN (SELECT ability_id FROM character_abilities WHERE character_id=2)`)
 	f := executionFixture{s: s, ctx: ctx, actor: actor, other: other, in: in, r: seededCombatRepository(s.pool, ordinaryCombatSeed)}
-	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&f.abilityID); err != nil {
-		t.Fatal(err)
-	}
+	f.abilityID = basicAbilityID(t, ctx, s, 2)
 	for _, fn := range prepare {
 		fn(f)
 	}

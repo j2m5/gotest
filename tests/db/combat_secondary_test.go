@@ -58,17 +58,14 @@ func TestSecondaryCombatOutcomesPersistAcrossRetries(t *testing.T) {
 			}
 			var rules []byte
 			var stored []byte
-			var abilityID int
 			if err = s.pool.QueryRow(ctx, `SELECT rules,roll_seed FROM battle_executions WHERE battle_id=$1`, start.Battle.ID).Scan(&rules, &stored); err != nil || !reflect.DeepEqual(stored, seed[:]) {
 				t.Fatal("missing seed", err)
 			}
 			var snapshot combat.Rules
-			if err = json.Unmarshal(rules, &snapshot); err != nil || snapshot.Version != 3 {
+			if err = json.Unmarshal(rules, &snapshot); err != nil || snapshot.Version != 4 {
 				t.Fatal("rules", err)
 			}
-			if err = s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&abilityID); err != nil {
-				t.Fatal(err)
-			}
+			abilityID := basicAbilityID(t, ctx, s, 2)
 			inUse := combat.UseInput{CharacterID: 2, AbilityID: abilityID, Key: "secondary"}
 			result, err := r.Use(ctx, actor, start.Battle.ID, inUse)
 			if err != nil {
@@ -147,6 +144,9 @@ func TestSecondaryMigrationRoundTripPreservesLegacyData(t *testing.T) {
 			t.Fatalf("%s changed characters", direction)
 		}
 	}
+	executeMigration(t, ctx, s, battleLootMigration+".up.sql")
+	executeMigration(t, ctx, s, merchantSalesMigration+".up.sql")
+	executeMigration(t, ctx, s, startingLoadoutMigration+".up.sql")
 	var abilityID int
 	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&abilityID); err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestSecondaryRollbackKeepsSeedAndOutcome(t *testing.T) {
 	}
 }
 
-func TestSecondarySeedConstraintAndDowngradeGuard(t *testing.T) {
+func TestTypedBattleSeedConstraintAndDowngradeGuard(t *testing.T) {
 	f := newExecutionFixture(t)
 	_, err := f.s.pool.Exec(f.ctx, `INSERT INTO battle_executions(battle_id,rules,next_action_at,expires_at,created_at) SELECT battle_id,rules,next_action_at,expires_at,created_at FROM battle_executions WHERE battle_id=$1`, f.battle.ID)
 	requireConstraint(t, err, "23514", "battle_executions_roll_seed_check")
@@ -197,8 +197,8 @@ func TestSecondarySeedConstraintAndDowngradeGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Release()
-	_, err = conn.Exec(f.ctx, migrationSQL(t, secondaryMigration+".down.sql"))
-	if err == nil || !strings.Contains(err.Error(), "cannot discard seeds") {
+	_, err = conn.Exec(f.ctx, migrationSQL(t, startingLoadoutMigration+".down.sql"))
+	if err == nil || !strings.Contains(err.Error(), "cannot discard attack types") {
 		t.Fatalf("unsafe downgrade: %v", err)
 	}
 	if _, err = conn.Exec(f.ctx, "ROLLBACK"); err != nil {

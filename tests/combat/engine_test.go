@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"gotest/internal/ability"
 	"gotest/internal/character"
 	"gotest/internal/combat"
 )
@@ -129,9 +130,10 @@ func TestCombatDueBoundaryDeathAndTimeout(t *testing.T) {
 
 func TestCombatPlayerEffectClampsHealingAndOverkill(t *testing.T) {
 	f := engineFrame(t)
+	f.Power, f.Mastery = 10, 10
 	f.Resources.Health.Current = 95
 	f.Battle.NPC.HPCurrent = 3
-	next, event, err := combat.PlayerEffect(f, 15, 25, 10, 10, "test", "Тест", f.Battle.CreatedAt)
+	next, event, err := combat.PlayerEffect(f, ability.Definition{Damage: 15, Heal: 25, Code: "test", Name: "Test"}, f.Battle.CreatedAt)
 	if err != nil || event.Damage != 3 || event.Healing != 5 || next.Resources.Health.Current != 100 || next.Battle.NPC.HPCurrent != 0 {
 		t.Fatal(next, event, err)
 	}

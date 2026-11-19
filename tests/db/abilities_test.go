@@ -18,11 +18,18 @@ func abilityFixture(t *testing.T) (*testStorage, context.Context, character.Acto
 	mustExec(t, ctx, s, `UPDATE users SET character_id=1 WHERE id=1;
 	 INSERT INTO character_abilities(character_id,ability_id)
 	 SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id ON CONFLICT DO NOTHING`)
+	return s, ctx, actor, basicAbilityID(t, ctx, s, 1)
+}
+
+func basicAbilityID(t *testing.T, ctx context.Context, s *testStorage, characterID int) int {
+	t.Helper()
 	var id int
-	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=1`).Scan(&id); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT a.id FROM character_abilities ca JOIN characters c ON c.id=ca.character_id
+ JOIN classes cl ON cl.id=c.class_id JOIN abilities a ON a.id=ca.ability_id
+ WHERE ca.character_id=$1 AND a.code=cl.code||'_basic_attack'`, characterID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	return s, ctx, actor, id
+	return id
 }
 
 func TestAbilityLoadoutChecksSelectionAndDoesNotWrite(t *testing.T) {
@@ -30,7 +37,7 @@ func TestAbilityLoadoutChecksSelectionAndDoesNotWrite(t *testing.T) {
 	r := db.NewAbilityRepository(s.pool)
 	before := characterStatsSnapshot(t, ctx, s)
 	loadout, err := r.List(ctx, actor, 1)
-	if err != nil || len(loadout.Abilities) != 1 || loadout.Abilities[0].ID != id || loadout.Abilities[0].Availability != ability.Ready || loadout.Character.ID != 1 || !loadout.ObservedAt.Equal(loadout.Character.Regeneration.ObservedAt) {
+	if err != nil || len(loadout.Abilities) != 2 || loadout.Abilities[0].ID != id || loadout.Abilities[0].Availability != ability.Ready || loadout.Character.ID != 1 || !loadout.ObservedAt.Equal(loadout.Character.Regeneration.ObservedAt) {
 		t.Fatalf("loadout=%+v err=%v", loadout, err)
 	}
 	if characterStatsSnapshot(t, ctx, s) != before {
@@ -88,7 +95,7 @@ func TestAbilityPreparationPersistsCooldownsAndComposesRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	loadout, err := db.NewAbilityRepository(s.pool).List(ctx, actor, 1)
-	if err != nil || loadout.GlobalReadyAt == nil || !loadout.GlobalReadyAt.Equal(use.GlobalReadyAt) || len(loadout.Abilities) != 1 || loadout.Abilities[0].ReadyAt == nil || !loadout.Abilities[0].ReadyAt.Equal(use.ReadyAt) || loadout.Abilities[0].Availability != ability.Cooldown {
+	if err != nil || loadout.GlobalReadyAt == nil || !loadout.GlobalReadyAt.Equal(use.GlobalReadyAt) || len(loadout.Abilities) != 2 || loadout.Abilities[0].ReadyAt == nil || !loadout.Abilities[0].ReadyAt.Equal(use.ReadyAt) || loadout.Abilities[0].Availability != ability.Cooldown || loadout.Abilities[1].ReadyAt != nil {
 		t.Fatalf("persisted cooldown: %+v %v", loadout, err)
 	}
 }
@@ -100,7 +107,7 @@ func TestAbilityLoadoutFiltersClassAndRechecksAuthentication(t *testing.T) {
 	 INSERT INTO abilities(code,name,damage,mp_cost) VALUES('unlearned','Unlearned',10,0);
 	 INSERT INTO class_abilities SELECT c.id,a.id FROM classes c CROSS JOIN abilities a WHERE c.code='sith_warrior' AND a.code='unlearned'`)
 	loadout, err := r.List(ctx, actor, 1)
-	if err != nil || len(loadout.Abilities) != 1 || loadout.Abilities[0].ID != id {
+	if err != nil || len(loadout.Abilities) != 2 || loadout.Abilities[0].ID != id || loadout.Abilities[1].AttackType != ability.Force {
 		t.Fatalf("unlearned or incompatible skill leaked: %+v %v", loadout, err)
 	}
 	mustExec(t, ctx, s, `UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE user_id=1`)
@@ -163,10 +170,7 @@ func TestAbilityGlobalCooldownProtectsDifferentAbilities(t *testing.T) {
 func TestAbilityInvalidUsesNeverMutateState(t *testing.T) {
 	s, ctx, _, id := abilityFixture(t)
 	r := db.NewAbilityRepository(s.pool)
-	var other int
-	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=3`).Scan(&other); err != nil {
-		t.Fatal(err)
-	}
+	other := basicAbilityID(t, ctx, s, 3)
 	for _, tc := range []struct {
 		name, setup string
 		char, skill int

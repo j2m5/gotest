@@ -201,7 +201,7 @@ func TestMerchantBattleRejectsNewPurchaseButAllowsReceiptReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog, err := service.Catalog(ctx, actor, 2)
-	if err != nil || len(catalog.Offers) != 3 {
+	if err != nil || len(catalog.Offers) != 4 {
 		t.Fatalf("catalog: %+v %v", catalog, err)
 	}
 	in := merchant.PurchaseInput{CharacterID: 2, OfferID: catalog.Offers[0].ID, ExpectedPrice: catalog.Offers[0].PriceCredits, RequestID: "before-battle"}

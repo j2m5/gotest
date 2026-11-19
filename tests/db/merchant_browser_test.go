@@ -34,3 +34,27 @@ func TestMerchantBrowserFlow(t *testing.T) {
 	t.Log(string(output))
 	merchantState(t, ctx, s, 70, 22, 1)
 }
+
+func TestEarlyWeaponBrowserFlow(t *testing.T) {
+	browser := testenv.Browser(t)
+	s, ctx, _, _ := merchantFixture(t, 25)
+	token := strings.Repeat("d", 64)
+	repositoryActor(t, ctx, s, 1, auth.TokenDigest(token))
+	mustExec(t, ctx, s, `UPDATE characters SET level=5 WHERE id=1`)
+	h, _ := characterFlowRouter(t, s, &flowMail{})
+	server := httptest.NewServer(h)
+	defer server.Close()
+	browserCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	profile := t.TempDir()
+	output, err := runCombatBrowserDriver(browserCtx, browser, profile, filepath.Join("..", "frontend", "early-weapons.browser.mjs"), server.URL, browser, profile, middleware.SessionCookie, token)
+	if err != nil {
+		t.Fatalf("early weapon browser: %v\n%s", err, output)
+	}
+	t.Log(string(output))
+	merchantState(t, ctx, s, 0, 1, 1)
+	var code string
+	if err := s.pool.QueryRow(ctx, `SELECT t.code FROM character_equipment e JOIN character_items i ON i.id=e.item_id JOIN item_templates t ON t.id=i.item_template_id WHERE e.character_id=1 AND e.slot_code='main_hand'`).Scan(&code); err != nil || code != "sith_warrior_field_weapon" {
+		t.Fatal("level-five main hand", code, err)
+	}
+}

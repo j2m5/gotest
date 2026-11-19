@@ -14,13 +14,10 @@ func TestEquipmentAffectsRealCombatAndCannotChangeDuringBattle(t *testing.T) {
 	mustExec(t, ctx, s, `UPDATE characters SET level=10 WHERE id=2;
  INSERT INTO character_abilities(character_id,ability_id) SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id WHERE c.id=2`)
 	var itemID int64
-	var abilityID int
 	if err := s.pool.QueryRow(ctx, `INSERT INTO character_items(character_id,item_template_id) SELECT 2,id FROM item_templates WHERE code='jedi_consular_vendor_chest' RETURNING id`).Scan(&itemID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&abilityID); err != nil {
-		t.Fatal(err)
-	}
+	abilityID := basicAbilityID(t, ctx, s, 2)
 	gear := db.NewEquipmentRepository(s.pool)
 	command := equipment.Change{CharacterID: 2, Slot: "chest", ItemID: &itemID}
 	if _, err := gear.Change(ctx, actor, command); err != nil {

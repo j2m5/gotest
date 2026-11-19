@@ -70,10 +70,7 @@ func TestCombatSurvivesActualProcessCrash(t *testing.T) {
  SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id WHERE c.id=2`)
 	mustExec(t, setup, s, `UPDATE characters SET hp=1000,hp_current=1000,power=0,mastery=0 WHERE id=2;
  UPDATE abilities SET damage=5,mp_cost=10,cooldown_ms=6000`)
-	var abilityID int
-	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2`).Scan(&abilityID); err != nil {
-		t.Fatal(err)
-	}
+	abilityID := basicAbilityID(t, ctx, s, 2)
 	binary := filepath.Join(t.TempDir(), "combat-app.exe")
 	build := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/app")
 	build.Dir = filepath.Join("..", "..")

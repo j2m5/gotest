@@ -28,6 +28,7 @@ type Template struct {
 	RequiredLevel int    `json:"required_level"`
 	Quality       string `json:"quality"`
 	Icon          string `json:"icon"`
+	WeaponDamage  int    `json:"weapon_damage"`
 	Stats         Stats  `json:"stats"`
 	SourceURL     string `json:"-"`
 	SourceID      string `json:"-"` // External GUIDs may exceed signed int64 and JS Number.

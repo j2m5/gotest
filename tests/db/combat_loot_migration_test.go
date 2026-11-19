@@ -24,9 +24,24 @@ func TestCombatLootMigrationPreservesLegacyEncounters(t *testing.T) {
 	}
 	b := startBattle(t, ctx, s, actor, in).Battle
 	rules, _ := combat.RulesFor(b.NPC.Level, b.NPC.Rank)
-	rules.HP = b.NPC.HP
+	rules.Version, rules.HP = 3, b.NPC.HP
+	for i := range rules.Pattern {
+		rules.Pattern[i].AttackType = ""
+	}
 	encoded, _ := json.Marshal(rules)
 	mustExec(t, ctx, s, `INSERT INTO battle_executions(battle_id,rules,next_action_at,expires_at,created_at,roll_seed) VALUES($1,$2,$3,$4,$5,$6)`, b.ID, encoded, b.CreatedAt.Add(time.Minute), b.CreatedAt.Add(10*time.Minute), b.CreatedAt, ordinaryCombatSeed[:])
+	// This database still has a genuine v3 execution and the v3 schema.
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(ctx, migrationSQL(t, secondaryMigration+".down.sql")); err == nil || !strings.Contains(err.Error(), "cannot discard seeds") {
+		t.Fatalf("unsafe v3 downgrade: %v", err)
+	}
+	if _, err = conn.Exec(ctx, "ROLLBACK"); err != nil {
+		t.Fatal(err)
+	}
 	const state = `SELECT jsonb_build_array(
  (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM characters t),
  (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM wallets t),
@@ -43,6 +58,8 @@ func TestCombatLootMigrationPreservesLegacyEncounters(t *testing.T) {
 			t.Fatal("migration changed gameplay data", direction, err)
 		}
 	}
+	executeMigration(t, ctx, s, merchantSalesMigration+".up.sql")
+	executeMigration(t, ctx, s, startingLoadoutMigration+".up.sql")
 	var abilityID int
 	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&abilityID); err != nil {
 		t.Fatal(err)

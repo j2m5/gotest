@@ -39,7 +39,9 @@ async function login(accountId, characterId, email) {
   return tab
 }
 async function focusAbility(tab) {
-  await waitFor(tab.sessionId, ready, 'ability ready')
+  // These keyboard/race checks all operate on the first skill. Another skill
+  // can become ready after GCD while this one's personal cooldown still runs.
+  await waitFor(tab.sessionId, "document.querySelector('.ability-bar button')?.getAttribute('aria-disabled')==='false'", 'first ability ready')
   await evaluate(tab.sessionId, "document.querySelector('.ability-bar button').focus()")
 }
 async function events(tab, battleId) {

@@ -5,6 +5,7 @@ export type AbilityAction = {
   id: number; name: string; description: string; icon: string | null
   cost: number; damage: number; heal: number; ready: boolean; reason: string
   label: string; remainingMs: number; cooldownFraction: number
+  attackType: components['schemas']['AttackType']; cooldownMs: number
 }
 
 function remaining(deadline: string | null, observedAt: number, elapsed: number) {
@@ -27,6 +28,7 @@ export function projectActions(loadout: components['schemas']['AbilityLoadout'],
     const label = blocked || (reason === 'defeated' ? 'Нет здоровья' : reason === 'insufficient_energy' ? 'Мало энергии'
       : time > 0 ? (reason === 'global_cooldown' ? 'GCD · ' : '') + (time / 1000).toFixed(1) + ' с' : 'Готово')
     return { id: ability.id, name: ability.name, description: ability.description, icon: ability.icon,
+      attackType: ability.attack_type, cooldownMs: ability.cooldown_ms,
       cost: ability.mp_cost, damage: ability.damage, heal: ability.heal, ready: reason === 'ready', reason, label,
       remainingMs: time, cooldownFraction: duration > 0 ? Math.min(1, time / duration) : 0 }
   })

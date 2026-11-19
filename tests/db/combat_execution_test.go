@@ -33,9 +33,7 @@ func newExecutionFixture(t *testing.T) executionFixture {
 	// Keep timing/replay tests independent of chance; dedicated secondary tests
 	// exercise critical, dodge and shield outcomes with their own seeds.
 	f := executionFixture{s: s, ctx: ctx, actor: actor, other: other, in: in, r: seededCombatRepository(s.pool, ordinaryCombatSeed)}
-	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=$1`, in.CharacterID).Scan(&f.abilityID); err != nil {
-		t.Fatal(err)
-	}
+	f.abilityID = basicAbilityID(t, ctx, s, in.CharacterID)
 	result, err := f.r.Start(ctx, actor, in)
 	if err != nil {
 		t.Fatal(err)

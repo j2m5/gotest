@@ -1,7 +1,7 @@
 import type { components } from '../../../shared/api/schema'
 import '../equipment.css'
 
-const primary = { mastery: 'Мастерство', endurance: 'Выносливость', power: 'Мощь', armor_rating: 'Броня' } as const
+const primary = { mastery: 'Мастерство', endurance: 'Выносливость', power: 'Мощь', force_tech_power: 'Сила / техномощь', armor_rating: 'Броня' } as const
 const secondary = [
   { key: 'accuracy_percent', rating: 'accuracy', label: 'Точность' },
   { key: 'critical_chance', rating: 'critical', label: 'Шанс критического эффекта' },
@@ -18,10 +18,14 @@ export default function AttributePanel({ attributes }: { attributes: components[
     <dl className="character-stats">{(Object.keys(primary) as (keyof typeof primary)[]).map(key => <div key={key}>
       <dt>{primary[key]}</dt><dd>{attributes.total[key]} <small className="muted">({attributes.base[key]} + {attributes.equipment[key]} от вещей)</small></dd>
     </div>)}
-      <div><dt>Бонус урона</dt><dd>+{attributes.damage_bonus}</dd></div>
-      <div><dt>Бонус лечения</dt><dd>+{attributes.healing_bonus}</dd></div>
+      <div data-weapon-damage><dt>Урон оружия</dt><dd>{attributes.weapon_damage}</dd></div>
+      <div><dt>Базовый бонус урона</dt><dd>+{attributes.damage_bonus}</dd></div>
+      <div><dt>Базовый бонус лечения</dt><dd>+{attributes.healing_bonus}</dd></div>
+      <div><dt>Бонус урона Силы / технологий</dt><dd>+{attributes.force_tech_damage_bonus}</dd></div>
+      <div><dt>Бонус лечения Силы / технологий</dt><dd>+{attributes.force_tech_healing_bonus}</dd></div>
       <div><dt>Снижение урона бронёй</dt><dd>{percent(attributes.armor_reduction)}%</dd></div>
     </dl>
+    <p className="muted">Ближний и дальний бой используют урон оружия и базовый бонус. Умения Силы и технологий используют соответствующий бонус урона или лечения.</p>
     <h3>Вторичные характеристики</h3>
     <dl className="character-stats secondary-stats" aria-label="Вторичные боевые характеристики">
       {secondary.map(({ key, rating, label }) => <div key={key} data-secondary-stat={key}>

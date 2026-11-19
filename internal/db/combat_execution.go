@@ -33,7 +33,7 @@ func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Fra
 	if err = f.Rules.Validate(); err != nil {
 		return f, err
 	}
-	if f.Rules.Version == 3 {
+	if f.Rules.Version >= 3 {
 		if len(seed) != len(f.RollSeed) {
 			return f, combat.ErrInvalidState
 		}
@@ -54,6 +54,7 @@ func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Fra
 		return f, err
 	}
 	f.Power, f.Mastery, f.Defense, f.ArmorRating = stats.Total.Power, stats.Total.Mastery, stats.Total.Defense, stats.Total.ArmorRating
+	f.WeaponDamage, f.ForceTechPower = stats.WeaponDamage, stats.Total.ForceTechPower
 	f.Secondary = stats.Secondary
 	return f, nil
 }

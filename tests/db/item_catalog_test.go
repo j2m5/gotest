@@ -115,17 +115,28 @@ func TestItemCatalogAndLootIntegrity(t *testing.T) {
 
 func TestStarterLootCoverageAndReseedPreserveChanges(t *testing.T) {
 	s, ctx := characterTestStorage(t, true)
-	var entries, assigned, expected, invalid int
-	if err := s.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM loot_table_entries),
- (SELECT count(*) FROM npc_loot_tables),(SELECT count(*) FROM location_npcs WHERE level BETWEEN 10 AND 19),
- (SELECT count(*) FROM npc_loot_tables l JOIN location_npcs n ON n.id=l.location_npc_id
- WHERE n.level NOT BETWEEN 10 AND 19 OR l.drop_chance_bp<>CASE n.rank WHEN 'normal' THEN 2000 WHEN 'strong' THEN 3500 WHEN 'elite' THEN 5000 END)`).Scan(&entries, &assigned, &expected, &invalid); err != nil {
-		t.Fatal(err)
-	}
-	if entries != 24 || assigned == 0 || assigned != expected || invalid != 0 {
-		t.Fatalf("invalid starter loot: entries=%d assigned=%d expected=%d invalid=%d", entries, assigned, expected, invalid)
+	for _, band := range []struct {
+		code                                     string
+		min, max, entries, normal, strong, elite int
+	}{
+		{"field_weapons_5", 5, 9, 8, 1000, 2000, 3000},
+		{"starter_armor_10", 10, 19, 24, 2000, 3500, 5000},
+	} {
+		var entries, assigned, expected, invalid int
+		err := s.pool.QueryRow(ctx, `WITH target AS (SELECT id FROM loot_tables WHERE code=$1),
+ bindings AS (SELECT n.level,n.rank,b.drop_chance_bp FROM npc_loot_tables b
+ JOIN target ON target.id=b.loot_table_id JOIN location_npcs n ON n.id=b.location_npc_id)
+ SELECT (SELECT count(*) FROM loot_table_entries e JOIN target ON target.id=e.loot_table_id),
+ (SELECT count(*) FROM bindings),(SELECT count(*) FROM location_npcs WHERE level BETWEEN $2 AND $3),
+ (SELECT count(*) FROM bindings WHERE level NOT BETWEEN $2 AND $3 OR
+ drop_chance_bp<>CASE rank WHEN 'normal' THEN $4::int WHEN 'strong' THEN $5::int WHEN 'elite' THEN $6::int END)`,
+			band.code, band.min, band.max, band.normal, band.strong, band.elite).Scan(&entries, &assigned, &expected, &invalid)
+		if err != nil || entries != band.entries || assigned == 0 || assigned != expected || invalid != 0 {
+			t.Fatalf("%s: entries=%d assigned=%d expected=%d invalid=%d: %v", band.code, entries, assigned, expected, invalid, err)
+		}
 	}
 	mustExec(t, ctx, s, `UPDATE item_templates SET mastery=99,name='Edited starter' WHERE id=(SELECT min(id) FROM item_templates);
+ UPDATE item_templates SET weapon_damage=13 WHERE code='trooper_field_weapon';
  UPDATE npc_loot_tables SET drop_chance_bp=1234 WHERE location_npc_id=(SELECT min(location_npc_id) FROM npc_loot_tables);
  UPDATE loot_table_entries SET weight=5 WHERE item_template_id=(SELECT min(item_template_id) FROM loot_table_entries)`)
 	const snapshot = `SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM item_templates t),

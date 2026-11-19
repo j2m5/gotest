@@ -15,6 +15,9 @@ try {
   const attributes = await evaluate(`fetch('/api/equipment?character_id=2',{headers:{'X-Account-ID':'1'}}).then(r=>r.json()).then(v=>v.attributes)`)
   assert(attributes.secondary.accuracy_percent > 100)
   assert(attributes.secondary.critical_chance > 5)
+  assert.equal(await evaluate(`Number(document.querySelector('[data-weapon-damage] dd').textContent)`), attributes.weapon_damage)
+  assert(await evaluate(`document.querySelector('main').textContent.includes('Бонус урона Силы / технологий')`))
+  assert(await evaluate(`document.querySelector('main').textContent.includes('Бонус лечения Силы / технологий')`))
   for (const key of Object.keys(attributes.secondary)) {
     const expected = attributes.secondary[key].toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '%'
     assert((await evaluate(`document.querySelector('[data-secondary-stat="${key}"]').textContent`)).includes(expected), key)

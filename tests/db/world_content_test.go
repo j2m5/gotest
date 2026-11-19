@@ -1,7 +1,6 @@
 package db_test
 
 import (
-	"path/filepath"
 	"testing"
 
 	"gotest/internal/db"
@@ -81,8 +80,11 @@ func assertWorldContentExpansion(t *testing.T, throughSeed string, capitalsOnly 
 	if err := s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
+	// This regression compares world expansion with the final 100-planet catalog.
+	// Later equipment seeds intentionally grant items and advance equipment revisions.
+	worldSeeds := testSeedDirectory(t, "", "22_neutral_worlds.sql")
 	for range 2 {
-		if _, err := seed.Run(ctx, s.pool, filepath.Join("..", "..", "seeds")); err != nil {
+		if _, err := seed.Run(ctx, s.pool, worldSeeds); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.pool.QueryRow(ctx, snapshot).Scan(&after); err != nil || after != before {

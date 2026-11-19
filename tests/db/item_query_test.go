@@ -27,17 +27,25 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, classID := range append(classIDs, 2147483647) {
-		for _, level := range []int{9, 10, 50} {
+		for _, level := range []int{0, 1, 4, 5, 9, 10, 50} {
 			items, err := repository.CatalogForClass(ctx, classID, level)
-			want := 6
-			if level < 10 || classID == 2147483647 {
+			var want int
+			switch {
+			case classID == 2147483647 || level < 1:
 				want = 0
+			case level < 5:
+				want = 1
+			case level < 10:
+				want = 3
+			default:
+				want = 9
 			}
 			if err != nil || items == nil || len(items) != want {
 				t.Fatalf("class %d level %d: %+v %v", classID, level, items, err)
 			}
 			for i, template := range items {
-				if template.ClassID != classID || template.RequiredLevel > level || (i > 0 && items[i-1].Code >= template.Code) {
+				if template.ClassID != classID || template.RequiredLevel > level ||
+					(i > 0 && (items[i-1].RequiredLevel > template.RequiredLevel || (items[i-1].RequiredLevel == template.RequiredLevel && items[i-1].Code >= template.Code))) {
 					t.Fatalf("wrong class/level or unstable ordering: %+v", items)
 				}
 			}
@@ -61,12 +69,18 @@ func TestItemCatalogReadsNumericStatsAndExternalIdentityExactly(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := db.NewItemRepository(s.pool).CatalogForClass(ctx, classID, 10)
-	if err != nil || len(items) != 6 {
+	if err != nil || len(items) != 9 {
 		t.Fatalf("read items: %+v %v", items, err)
 	}
 	want := item.Stats{Mastery: 1, Endurance: 2, Power: 3, ForceTechPower: 4, Accuracy: 5, Alacrity: 6, Critical: 7, Defense: 8, Shield: 9, Absorption: 10, ArmorRating: 11}
-	if items[0].Stats != want || items[0].SourceID != "18446744073709551615" || items[0].Description != "Individual balance" {
-		t.Fatalf("lost numeric stats or source data: %+v", items[0])
+	var chest item.Template
+	for _, definition := range items {
+		if definition.Code == "sith_warrior_starter_chest" {
+			chest = definition
+		}
+	}
+	if chest.Stats != want || chest.SourceID != "18446744073709551615" || chest.Description != "Individual balance" {
+		t.Fatalf("lost numeric stats or source data: %+v", chest)
 	}
 	if err := s.pool.QueryRow(ctx, snapshot).Scan(&after); err != nil || before != after {
 		t.Fatalf("catalog read changed state: %v", err)
@@ -81,7 +95,8 @@ func TestNPCLootListFiltersBeforeChoosingClassVariants(t *testing.T) {
 		chance int
 	}{{"normal", 2000}, {"strong", 3500}, {"elite", 5000}} {
 		var locationNPCID int
-		if err := s.pool.QueryRow(ctx, `SELECT min(n.id) FROM location_npcs n JOIN npc_loot_tables b ON b.location_npc_id=n.id WHERE n.rank=$1`, rank.name).Scan(&locationNPCID); err != nil {
+		if err := s.pool.QueryRow(ctx, `SELECT min(n.id) FROM location_npcs n JOIN npc_loot_tables b ON b.location_npc_id=n.id
+ JOIN loot_tables t ON t.id=b.loot_table_id WHERE n.rank=$1 AND t.code='starter_armor_10'`, rank.name).Scan(&locationNPCID); err != nil {
 			t.Fatal(err)
 		}
 		for _, class := range []string{"sith_warrior", "sith_inquisitor", "imperial_agent", "bounty_hunter", "jedi_knight", "jedi_consular", "smuggler", "trooper"} {
@@ -106,7 +121,7 @@ func TestNPCLootListDoesNotFallBackToOtherClassesOrHighLevelItems(t *testing.T) 
 	s, ctx := characterTestStorage(t, true)
 	repository := db.NewLootRepository(s.pool)
 	var locationNPCID, classID, otherClassID int
-	if err := s.pool.QueryRow(ctx, `SELECT (SELECT min(location_npc_id) FROM npc_loot_tables),
+	if err := s.pool.QueryRow(ctx, `SELECT (SELECT min(l.location_npc_id) FROM npc_loot_tables l JOIN loot_tables t ON t.id=l.loot_table_id WHERE t.code='starter_armor_10'),
  (SELECT id FROM classes WHERE code='sith_warrior'),(SELECT id FROM classes WHERE code='bounty_hunter')`).Scan(&locationNPCID, &classID, &otherClassID); err != nil {
 		t.Fatal(err)
 	}

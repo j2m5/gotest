@@ -190,6 +190,8 @@ func (s *seedDB) snapshot(t *testing.T) string {
 	planetSnapshot := `,(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM planets t),(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM locations t),(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM npc_templates t),(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM location_npcs t),(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM npc_spawns t)`
 	if s.legacy {
 		planetSnapshot = ""
+	} else {
+		planetSnapshot += `,(SELECT jsonb_agg(to_jsonb(t) ORDER BY ability_id) FROM ability_attack_types t)`
 	}
 	err := s.pool.QueryRow(s.ctx, `SELECT jsonb_build_array(
 		(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM factions t),
@@ -210,8 +212,9 @@ func TestSeedRepeatablePreservesExistingValues(t *testing.T) {
 	if output, err := s.run(nil); err != nil {
 		t.Fatalf("first seed: %v\n%s", err, output)
 	}
-	s.assertCounts(t, [7]int{2, 8, 8, 20, 8, 50, 100})
+	s.assertCounts(t, [7]int{2, 8, 16, 20, 16, 50, 100})
 	s.exec(t, "UPDATE abilities SET damage=123, name='Edited ability'; UPDATE levels SET experience_required=999 WHERE level=2; UPDATE planets SET controlling_faction_id=(SELECT id FROM factions WHERE code='sith_empire') WHERE code='balmorra'")
+	s.exec(t, `UPDATE ability_attack_types SET attack_type='tech' WHERE ability_id=(SELECT id FROM abilities WHERE code='imperial_agent_basic_attack')`)
 	before := s.snapshot(t)
 	if output, err := s.run(nil); err != nil {
 		t.Fatalf("second seed must succeed: %v\n%s", err, output)
@@ -228,11 +231,11 @@ func TestSeedDoesNotAssumeIDs(t *testing.T) {
 	if output, err := s.run(nil); err != nil {
 		t.Fatalf("seed with advanced sequences: %v\n%s", err, output)
 	}
-	s.assertCounts(t, [7]int{2, 8, 8, 20, 8, 50, 100})
+	s.assertCounts(t, [7]int{2, 8, 16, 20, 16, 50, 100})
 	var faction, icon string
 	err := s.pool.QueryRow(s.ctx, `SELECT f.name,a.icon FROM classes c
 		JOIN factions f ON f.id=c.faction_id JOIN class_abilities ca ON ca.class_id=c.id
-		JOIN abilities a ON a.id=ca.ability_id WHERE c.name='Jedi Consular'`).Scan(&faction, &icon)
+		JOIN abilities a ON a.id=ca.ability_id WHERE c.name='Jedi Consular' AND a.code='jedi_consular_basic_attack'`).Scan(&faction, &icon)
 	if err != nil || faction != "Galactic Republic" || icon != "images/abilities/1720182283_1756577701.png" {
 		t.Fatalf("incorrect references: faction=%q icon=%q err=%v", faction, icon, err)
 	}
@@ -265,7 +268,7 @@ func TestSeedIndependentOfHTTPAndMail(t *testing.T) {
 	if output, err := s.run([]string{"APP_PORT=invalid", "PUBLIC_URL=invalid", "SMTP_TIMEOUT=invalid", "MAIL_DRIVER=invalid"}); err != nil {
 		t.Fatalf("unrelated settings must not block seed: %v\n%s", err, output)
 	}
-	s.assertCounts(t, [7]int{2, 8, 8, 20, 8, 50, 100})
+	s.assertCounts(t, [7]int{2, 8, 16, 20, 16, 50, 100})
 }
 
 func TestSeedCustomDirectory(t *testing.T) {
@@ -274,7 +277,7 @@ func TestSeedCustomDirectory(t *testing.T) {
 	if output, err := s.run(nil, "-dir", filepath.Join(s.dir, "catalog data")); err != nil {
 		t.Fatalf("custom seed directory: %v\n%s", err, output)
 	}
-	s.assertCounts(t, [7]int{2, 8, 8, 20, 8, 50, 100})
+	s.assertCounts(t, [7]int{2, 8, 16, 20, 16, 50, 100})
 }
 
 func TestSeedTimeoutRollsBack(t *testing.T) {
@@ -299,5 +302,5 @@ func TestSeedParallelRuns(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	s.assertCounts(t, [7]int{2, 8, 8, 20, 8, 50, 100})
+	s.assertCounts(t, [7]int{2, 8, 16, 20, 16, 50, 100})
 }

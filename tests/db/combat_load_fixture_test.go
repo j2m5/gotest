@@ -51,6 +51,7 @@ func combatLoadFixture(t testing.TB, s *testStorage, ctx context.Context, count 
 	mustExec(t, ctx, s, `INSERT INTO npc_spawns(location_npc_id,slot) SELECT $1,$2+i FROM generate_series(1,$3) i`, placementID, slot, count)
 	rows, err := s.pool.Query(ctx, `SELECT u.id,c.id,a.ability_id FROM users u
  JOIN characters c ON c.id=u.character_id JOIN character_abilities a ON a.character_id=c.id
+ JOIN abilities skill ON skill.id=a.ability_id AND skill.code='jedi_consular_basic_attack'
  WHERE u.login LIKE 'load%' ORDER BY u.id`)
 	if err != nil {
 		t.Fatal(err)

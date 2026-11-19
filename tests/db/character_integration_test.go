@@ -52,12 +52,29 @@ func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (
 		}
 		executeMigration(t, ctx, s, name)
 	}
+	if _, err := seed.Run(ctx, s.pool, testSeedDirectory(t, before, throughSeed)); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, ctx, s, `INSERT INTO users(email,login,password,email_verified_at) VALUES
+		('first@example.test','first','unused',NOW()), ('second@example.test','second','unused',NOW());
+		INSERT INTO characters(user_id,faction_id,class_id,name)
+		SELECT 1,faction_id,id,'First character' FROM classes WHERE code='sith_warrior';
+		INSERT INTO characters(user_id,faction_id,class_id,name)
+		SELECT 1,faction_id,id,'Second character' FROM classes WHERE code='jedi_consular';
+		INSERT INTO characters(user_id,faction_id,class_id,name)
+		SELECT 2,faction_id,id,'Other account character' FROM classes WHERE code='trooper'`)
+	return s, ctx
+}
+
+func testSeedDirectory(t testing.TB, before, throughSeed string) string {
+	t.Helper()
 	seedDir := filepath.Join("..", "..", "seeds")
 	historicalSchema := before != "" && before <= npcMigration
 	beforeItems := before != "" && before <= itemCatalogMigration
 	beforeMerchant := before != "" && before <= merchantMigration
 	beforeSales := before != "" && before <= merchantSalesMigration
-	if historicalSchema || beforeItems || beforeMerchant || beforeSales || throughSeed != "" {
+	beforeStartingLoadout := before != "" && before <= startingLoadoutMigration
+	if beforeStartingLoadout || throughSeed != "" {
 		// Historical tests need the matching schema/content snapshot. Keep
 		// production seeding strict; limit only this fixture's input files.
 		legacyDir := t.TempDir()
@@ -79,6 +96,9 @@ func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (
 			if beforeSales && name >= "25_" {
 				continue
 			}
+			if beforeStartingLoadout && name >= "26_" {
+				continue
+			}
 			if throughSeed != "" && name > throughSeed {
 				continue
 			}
@@ -92,18 +112,7 @@ func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (
 		}
 		seedDir = legacyDir
 	}
-	if _, err := seed.Run(ctx, s.pool, seedDir); err != nil {
-		t.Fatal(err)
-	}
-	mustExec(t, ctx, s, `INSERT INTO users(email,login,password,email_verified_at) VALUES
-		('first@example.test','first','unused',NOW()), ('second@example.test','second','unused',NOW());
-		INSERT INTO characters(user_id,faction_id,class_id,name)
-		SELECT 1,faction_id,id,'First character' FROM classes WHERE code='sith_warrior';
-		INSERT INTO characters(user_id,faction_id,class_id,name)
-		SELECT 1,faction_id,id,'Second character' FROM classes WHERE code='jedi_consular';
-		INSERT INTO characters(user_id,faction_id,class_id,name)
-		SELECT 2,faction_id,id,'Other account character' FROM classes WHERE code='trooper'`)
-	return s, ctx
+	return seedDir
 }
 
 func mustExec(t testing.TB, ctx context.Context, s *testStorage, sql string, args ...any) {

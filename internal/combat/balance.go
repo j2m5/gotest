@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"gotest/internal/ability"
 	"gotest/internal/attributes"
 	"math"
 )
@@ -23,10 +24,11 @@ type Rules struct {
 }
 
 type Step struct {
-	Code    string `json:"code"`
-	Name    string `json:"name"`
-	Damage  int    `json:"damage"`
-	DelayMS int64  `json:"delay_ms"`
+	AttackType ability.AttackType `json:"attack_type,omitempty"`
+	Code       string             `json:"code"`
+	Name       string             `json:"name"`
+	Damage     int                `json:"damage"`
+	DelayMS    int64              `json:"delay_ms"`
 }
 
 func RulesFor(level int, rank string) (Rules, error) {
@@ -35,8 +37,8 @@ func RulesFor(level int, rank string) (Rules, error) {
 		return Rules{}, ErrInvalidRules
 	}
 	base := (4 + 2*level) * multiplier
-	normal := Step{Code: "npc_strike", Name: "Обычный удар", Damage: base, DelayMS: 2000}
-	heavy := Step{Code: "npc_heavy_strike", Name: "Сильный удар", Damage: 2 * base, DelayMS: 3000}
+	normal := Step{AttackType: ability.Melee, Code: "npc_strike", Name: "Обычный удар", Damage: base, DelayMS: 2000}
+	heavy := Step{AttackType: ability.Melee, Code: "npc_heavy_strike", Name: "Сильный удар", Damage: 2 * base, DelayMS: 3000}
 	pattern := []Step{normal, normal, heavy}
 	if rank == "strong" {
 		pattern = []Step{normal, heavy}
@@ -44,25 +46,25 @@ func RulesFor(level int, rank string) (Rules, error) {
 	if rank == "elite" {
 		pattern = []Step{heavy, normal, heavy}
 	}
-	return Rules{Version: 3, HP: (48 + 12*level) * multiplier, ArmorRating: (level - 1) / 2,
+	return Rules{Version: 4, HP: (48 + 12*level) * multiplier, ArmorRating: (level - 1) / 2,
 		Secondary:  &attributes.Secondary{AccuracyPercent: 100, CriticalChance: 5, CriticalBonus: 50, DefenseChance: 5, ShieldChance: 5, AbsorptionPercent: 20},
 		Experience: int64(5 * level * multiplier), Credits: int64(3 * level * multiplier),
 		RespawnMS: 30000, DurationMS: MaxBattleMilliseconds, Pattern: pattern}, nil
 }
 
 func (r Rules) Validate() error {
-	if (r.Version != 1 && r.Version != 2 && r.Version != 3) || !ValidID(r.HP) || r.Defense < 0 || r.Defense > math.MaxInt32 ||
+	if (r.Version != 1 && r.Version != 2 && r.Version != 3 && r.Version != 4) || !ValidID(r.HP) || r.Defense < 0 || r.Defense > math.MaxInt32 ||
 		r.ArmorRating < 0 || r.ArmorRating > math.MaxInt32 || (r.Version == 1 && r.ArmorRating != 0) || (r.Version >= 2 && r.Defense != 0) ||
 		r.Experience <= 0 || r.Experience > math.MaxInt32 || r.Credits <= 0 || r.Credits > math.MaxInt32 ||
 		r.RespawnMS < 1000 || r.RespawnMS > 3600000 || r.DurationMS < 1000 || r.DurationMS > MaxBattleMilliseconds ||
 		len(r.Pattern) < 1 || len(r.Pattern) > 16 {
 		return ErrInvalidRules
 	}
-	if (r.Version == 3 && (r.Secondary == nil || r.Secondary.Validate() != nil)) || (r.Version < 3 && r.Secondary != nil) {
+	if (r.Version >= 3 && (r.Secondary == nil || r.Secondary.Validate() != nil)) || (r.Version < 3 && r.Secondary != nil) {
 		return ErrInvalidRules
 	}
 	for _, step := range r.Pattern {
-		if len(step.Code) == 0 || len(step.Code) > 64 || len(step.Name) == 0 || len(step.Name) > 300 || !ValidID(step.Damage) || step.DelayMS < 1000 || step.DelayMS > 60000 {
+		if (r.Version == 4 && !step.AttackType.Valid()) || len(step.Code) == 0 || len(step.Code) > 64 || len(step.Name) == 0 || len(step.Name) > 300 || !ValidID(step.Damage) || step.DelayMS < 1000 || step.DelayMS > 60000 {
 			return ErrInvalidRules
 		}
 	}

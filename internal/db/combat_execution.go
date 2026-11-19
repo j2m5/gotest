@@ -17,9 +17,10 @@ import (
 func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Frame, error) {
 	f := combat.Frame{Battle: *b}
 	var rules []byte
+	var seed []byte
 	var next *time.Time
-	err := tx.QueryRow(ctx, `SELECT rules,pattern_step,next_action_at,expires_at,event_sequence FROM battle_executions WHERE battle_id=$1 FOR UPDATE`, b.ID).
-		Scan(&rules, &f.PatternStep, &next, &f.ExpiresAt, &f.Sequence)
+	err := tx.QueryRow(ctx, `SELECT rules,pattern_step,next_action_at,expires_at,event_sequence,roll_seed FROM battle_executions WHERE battle_id=$1 FOR UPDATE`, b.ID).
+		Scan(&rules, &f.PatternStep, &next, &f.ExpiresAt, &f.Sequence, &seed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return f, combat.ErrNotFound
 	}
@@ -32,6 +33,12 @@ func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Fra
 	if err = f.Rules.Validate(); err != nil {
 		return f, err
 	}
+	if f.Rules.Version == 3 {
+		if len(seed) != len(f.RollSeed) {
+			return f, combat.ErrInvalidState
+		}
+		copy(f.RollSeed[:], seed)
+	}
 	if next != nil {
 		f.NextActionAt = *next
 	}
@@ -42,8 +49,13 @@ func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Fra
 	if err != nil {
 		return f, err
 	}
-	err = tx.QueryRow(ctx, `SELECT defense FROM characters WHERE id=$1`, b.CharacterID).Scan(&f.Defense)
-	return f, err
+	stats, err := characterAttributes(ctx, tx, b.CharacterID)
+	if err != nil {
+		return f, err
+	}
+	f.Power, f.Mastery, f.Defense, f.ArmorRating = stats.Total.Power, stats.Total.Mastery, stats.Total.Defense, stats.Total.ArmorRating
+	f.Secondary = stats.Secondary
+	return f, nil
 }
 
 func (r *CombatRepository) Start(ctx context.Context, actor character.Actor, in combat.StartInput) (*combat.Result, error) {
@@ -63,6 +75,14 @@ func (r *CombatRepository) Start(ctx context.Context, actor character.Actor, in 
 		if err != nil {
 			return nil, err
 		}
+		seedSource := r.seedSource
+		if seedSource == nil {
+			seedSource = combat.NewRollSeed
+		}
+		seed, err := seedSource()
+		if err != nil {
+			return nil, err
+		}
 		encoded, err := json.Marshal(rules)
 		if err != nil {
 			return nil, err
@@ -74,9 +94,12 @@ func (r *CombatRepository) Start(ctx context.Context, actor character.Actor, in 
 		f := combat.Frame{Battle: *b, Rules: rules, Resources: resources,
 			NextActionAt: b.CreatedAt.Add(time.Duration(rules.Pattern[0].DelayMS) * time.Millisecond), ExpiresAt: b.CreatedAt.Add(time.Duration(rules.DurationMS) * time.Millisecond)}
 		event := f.Record(combat.Event{Kind: "started", Actor: "player", OccurredAt: b.CreatedAt})
-		_, err = tx.Exec(ctx, `INSERT INTO battle_executions(battle_id,rules,next_action_at,expires_at,event_sequence,created_at)
- VALUES($1,$2,$3,$4,$5,$6)`, b.ID, encoded, f.NextActionAt, f.ExpiresAt, f.Sequence, b.CreatedAt)
+		_, err = tx.Exec(ctx, `INSERT INTO battle_executions(battle_id,rules,next_action_at,expires_at,event_sequence,created_at,roll_seed)
+ VALUES($1,$2,$3,$4,$5,$6,$7)`, b.ID, encoded, f.NextActionAt, f.ExpiresAt, f.Sequence, b.CreatedAt, seed[:])
 		if err != nil {
+			return nil, err
+		}
+		if err = planBattleLoot(ctx, tx, b, seed); err != nil {
 			return nil, err
 		}
 		if err = appendCombatEvents(ctx, tx, b.ID, []combat.Event{event}); err != nil {
@@ -109,7 +132,11 @@ func (r *CombatRepository) saveExecution(ctx context.Context, tx pgx.Tx, before 
 		if err != nil {
 			return err
 		}
-		events = append(events, f.Record(combat.Event{Kind: "won", Actor: "system", Experience: xp.Change.Granted, Credits: f.Rules.Credits, OccurredAt: *f.Battle.EndedAt}))
+		loot, err := awardBattleLoot(ctx, tx, &f.Battle)
+		if err != nil {
+			return err
+		}
+		events = append(events, f.Record(combat.Event{Kind: "won", Actor: "system", Experience: xp.Change.Granted, Credits: f.Rules.Credits, Loot: loot, OccurredAt: *f.Battle.EndedAt}))
 	}
 	if f.Resources != before.Resources {
 		if err := saveCharacterResources(ctx, tx, f.Battle.CharacterID, f.Resources); err != nil {

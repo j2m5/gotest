@@ -30,9 +30,9 @@ func cloneFinishedLog(t *testing.T, f executionFixture, days int) executionFixtu
 		t.Fatal(err)
 	}
 	mustExec(t, f.ctx, f.s, `INSERT INTO battle_executions(battle_id,rules,pattern_step,next_action_at,
- expires_at,event_sequence,created_at,updated_at)
+	 expires_at,event_sequence,created_at,updated_at,roll_seed)
  SELECT $3,rules,pattern_step,next_action_at-$2*interval '1 day',expires_at-$2*interval '1 day',
- event_sequence,created_at-$2*interval '1 day',updated_at-$2*interval '1 day'
+	 event_sequence,created_at-$2*interval '1 day',updated_at-$2*interval '1 day',roll_seed
  FROM battle_executions WHERE battle_id=$1`, f.battle.ID, days, copy.battle.ID)
 	mustExec(t, f.ctx, f.s, `INSERT INTO battle_events(battle_id,sequence,occurred_at,payload,created_at)
  SELECT $3,sequence,occurred_at-$2*interval '1 day',

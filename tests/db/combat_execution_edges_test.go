@@ -201,6 +201,10 @@ func TestCombatExecutionRestartCatchesUpAndPaginatesHistory(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// Recreate a persisted pre-equipment encounter, including its legacy
+			// mitigation field, to exercise restart compatibility after Version2.
+			rules.Version, rules.Defense, rules.ArmorRating = 1, rules.ArmorRating, 0
+			rules.Secondary = nil
 			var created time.Time
 			if err = s.pool.QueryRow(ctx, `SELECT clock_timestamp()-interval '1 hour'`).Scan(&created); err != nil {
 				t.Fatal(err)

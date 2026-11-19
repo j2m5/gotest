@@ -90,7 +90,11 @@ func combatLoadFixture(t testing.TB, s *testStorage, ctx context.Context, count 
 	for i, a := range actors {
 		sessions = append(sessions, []any{a.userID, auth.TokenDigest(a.token), created.Add(time.Hour)})
 		battles = append(battles, []any{a.battleID, a.characterID, spawns[i], locationID, "load:start", templateID, npcName, 1, "normal", rules.HP, rules.HP, created})
-		executions = append(executions, []any{a.battleID, encoded, created.Add(5 * time.Second), created.Add(10 * time.Minute), 1, created})
+		seed, seedErr := combat.NewRollSeed()
+		if seedErr != nil {
+			t.Fatal(seedErr)
+		}
+		executions = append(executions, []any{a.battleID, encoded, created.Add(5 * time.Second), created.Add(10 * time.Minute), 1, created, seed[:]})
 		payload, err := json.Marshal(combat.Event{Sequence: 1, Kind: "started", Actor: "player", CharacterHP: 100000, CharacterMP: 100, NPCHP: rules.HP, OccurredAt: created})
 		if err != nil {
 			t.Fatal(err)
@@ -105,7 +109,7 @@ func combatLoadFixture(t testing.TB, s *testStorage, ctx context.Context, count 
 	}
 	copyRows("sessions", []string{"user_id", "token", "expires_at"}, sessions)
 	copyRows("battles", []string{"id", "character_id", "npc_spawn_id", "location_id", "start_key", "npc_template_id", "npc_name", "npc_level", "npc_rank", "npc_hp", "npc_hp_current", "created_at"}, battles)
-	copyRows("battle_executions", []string{"battle_id", "rules", "next_action_at", "expires_at", "event_sequence", "created_at"}, executions)
+	copyRows("battle_executions", []string{"battle_id", "rules", "next_action_at", "expires_at", "event_sequence", "created_at", "roll_seed"}, executions)
 	copyRows("battle_events", []string{"battle_id", "sequence", "occurred_at", "payload"}, events)
 	// Only the fixture tables, never unqualified ANALYZE of the whole database.
 	for _, table := range []string{"users", "sessions", "characters", "character_abilities", "battles", "battle_executions", "battle_events", "npc_spawns"} {

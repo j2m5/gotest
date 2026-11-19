@@ -30,7 +30,9 @@ func newExecutionFixture(t *testing.T) executionFixture {
 	s, ctx, actor, other, in := combatFixture(t)
 	mustExec(t, ctx, s, `INSERT INTO character_abilities(character_id,ability_id)
  SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id ON CONFLICT DO NOTHING`)
-	f := executionFixture{s: s, ctx: ctx, actor: actor, other: other, in: in, r: db.NewCombatRepository(s.pool)}
+	// Keep timing/replay tests independent of chance; dedicated secondary tests
+	// exercise critical, dodge and shield outcomes with their own seeds.
+	f := executionFixture{s: s, ctx: ctx, actor: actor, other: other, in: in, r: seededCombatRepository(s.pool, ordinaryCombatSeed)}
 	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=$1`, in.CharacterID).Scan(&f.abilityID); err != nil {
 		t.Fatal(err)
 	}

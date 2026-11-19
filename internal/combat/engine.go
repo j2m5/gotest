@@ -4,36 +4,46 @@ import (
 	"math"
 	"time"
 
+	"gotest/internal/attributes"
 	"gotest/internal/character"
+	"gotest/internal/loot"
 )
 
 type Event struct {
-	Sequence    int       `json:"sequence"`
-	Kind        string    `json:"kind"`
-	Actor       string    `json:"actor"`
-	AbilityCode string    `json:"ability_code"`
-	AbilityName string    `json:"ability_name"`
-	Damage      int       `json:"damage"`
-	Healing     int       `json:"healing"`
-	CharacterHP int       `json:"character_hp"`
-	CharacterMP int       `json:"character_mp"`
-	NPCHP       int       `json:"npc_hp"`
-	Experience  int64     `json:"experience,string"`
-	Credits     int64     `json:"credits,string"`
-	OccurredAt  time.Time `json:"occurred_at"`
+	Sequence        int          `json:"sequence"`
+	Kind            string       `json:"kind"`
+	Actor           string       `json:"actor"`
+	AbilityCode     string       `json:"ability_code"`
+	AbilityName     string       `json:"ability_name"`
+	Damage          int          `json:"damage"`
+	Healing         int          `json:"healing"`
+	Outcome         string       `json:"outcome,omitempty"`
+	Absorbed        int          `json:"absorbed,omitempty"`
+	HealingCritical bool         `json:"healing_critical,omitempty"`
+	CharacterHP     int          `json:"character_hp"`
+	CharacterMP     int          `json:"character_mp"`
+	NPCHP           int          `json:"npc_hp"`
+	Experience      int64        `json:"experience,string"`
+	Credits         int64        `json:"credits,string"`
+	Loot            *loot.Reward `json:"loot,omitempty"`
+	OccurredAt      time.Time    `json:"occurred_at"`
 }
 
 // Frame is owned by one locked transaction. Advance is deterministic and does no
 // IO; missed ticks and live ticks use exactly the same resource arithmetic.
 type Frame struct {
-	Battle       Battle
-	Rules        Rules
-	Resources    character.Resources
-	Defense      int
-	PatternStep  int
-	NextActionAt time.Time
-	ExpiresAt    time.Time
-	Sequence     int
+	Battle         Battle
+	Rules          Rules
+	Resources      character.Resources
+	Defense        int
+	ArmorRating    int
+	Power, Mastery int
+	Secondary      attributes.Secondary
+	RollSeed       [32]byte
+	PatternStep    int
+	NextActionAt   time.Time
+	ExpiresAt      time.Time
+	Sequence       int
 }
 
 func (f *Frame) Record(event Event) Event {
@@ -64,6 +74,12 @@ func Advance(frame Frame, now time.Time) (Frame, []Event, error) {
 		frame.PatternStep < 0 || frame.PatternStep > math.MaxInt32-601 || frame.Sequence < 0 || frame.Sequence > math.MaxInt32-602 || frame.Defense < 0 || frame.Defense > math.MaxInt32 {
 		return frame, nil, ErrInvalidState
 	}
+	if frame.ArmorRating < 0 || frame.ArmorRating > math.MaxInt32 {
+		return frame, nil, ErrInvalidState
+	}
+	if frame.Rules.Version == 3 && frame.Secondary.Validate() != nil {
+		return frame, nil, ErrInvalidState
+	}
 	f := frame
 	var events []Event
 	for count := 0; count <= 600; count++ {
@@ -79,13 +95,27 @@ func Advance(frame Frame, now time.Time) (Frame, []Event, error) {
 		step := f.Rules.Pattern[f.PatternStep%len(f.Rules.Pattern)]
 		before, _ := character.RecoverResourceWithRemainder(f.Resources.Health.Current, f.Resources.Health.Maximum, f.Resources.Health.Remainder, f.Resources.Health.UpdatedAt, at, character.HealthRecoveryPeriod)
 		var err error
-		f.Resources, err = character.ChangeResources(f.Resources, character.ResourceChange{HP: -Damage(step.Damage, 0, 0, f.Defense)}, at)
+		damage := Damage(step.Damage, 0, 0, f.Defense)
+		if f.Rules.Version == 2 {
+			damage = attributes.MitigatedEffect(step.Damage, 0, f.ArmorRating)
+		}
+		var outcome string
+		var absorbed int
+		if f.Rules.Version == 3 {
+			result, resolveErr := ResolveAttack(step.Damage, 0, f.ArmorRating, *f.Rules.Secondary, f.Secondary, Roll(f.RollSeed, f.Sequence+1, "hit"), Roll(f.RollSeed, f.Sequence+1, "quality"))
+			if resolveErr != nil {
+				return frame, nil, resolveErr
+			}
+			damage, outcome, absorbed = result.Damage, result.Outcome, result.Absorbed
+		}
+		f.Resources, err = character.ChangeResources(f.Resources, character.ResourceChange{HP: -damage}, at)
 		if err != nil {
 			return frame, nil, err
 		}
-		events = append(events, f.Record(Event{Kind: "npc_ability", Actor: "npc", AbilityCode: step.Code, AbilityName: step.Name, Damage: before - f.Resources.Health.Current, OccurredAt: at}))
+		after, _ := character.RecoverResourceWithRemainder(f.Resources.Health.Current, f.Resources.Health.Maximum, f.Resources.Health.Remainder, f.Resources.Health.UpdatedAt, at, character.HealthRecoveryPeriod)
+		events = append(events, f.Record(Event{Kind: "npc_ability", Actor: "npc", AbilityCode: step.Code, AbilityName: step.Name, Damage: before - after, Outcome: outcome, Absorbed: absorbed, OccurredAt: at}))
 		f.PatternStep++
-		if f.Resources.Health.Current == 0 {
+		if after == 0 {
 			f.Finish(Defeated, at)
 			events = append(events, f.Record(Event{Kind: "defeated", Actor: "system", OccurredAt: at}))
 			return f, events, nil
@@ -100,11 +130,36 @@ func PlayerEffect(frame Frame, damage, heal, power, mastery int, code, name stri
 		return frame, Event{}, ErrFinished
 	}
 	f := frame
-	actualDamage := min(f.Battle.NPC.HPCurrent, Damage(damage, power, mastery, f.Rules.Defense))
+	damageEffect, healEffect := Damage(damage, power, mastery, f.Rules.Defense), Damage(heal, power, mastery, 0)
+	if f.Rules.Version == 2 {
+		damageEffect = attributes.MitigatedEffect(damage, attributes.BonusDamage(power, mastery), f.Rules.ArmorRating)
+		healEffect = attributes.MitigatedEffect(heal, attributes.BonusHealing(power, mastery), 0)
+	}
+	var outcome string
+	var absorbed int
+	var healingCritical bool
+	if f.Rules.Version == 3 {
+		if err := f.Rules.Validate(); err != nil {
+			return frame, Event{}, err
+		}
+		if f.Sequence < 0 || f.Sequence > math.MaxInt32-2 {
+			return frame, Event{}, ErrInvalidState
+		}
+		result, err := ResolveAttack(damage, attributes.BonusDamage(power, mastery), f.Rules.ArmorRating, f.Secondary, *f.Rules.Secondary, Roll(f.RollSeed, f.Sequence+1, "hit"), Roll(f.RollSeed, f.Sequence+1, "quality"))
+		if err != nil {
+			return frame, Event{}, err
+		}
+		damageEffect, outcome, absorbed = result.Damage, result.Outcome, result.Absorbed
+		healEffect, healingCritical, err = ResolveHealing(heal, attributes.BonusHealing(power, mastery), f.Secondary, Roll(f.RollSeed, f.Sequence+1, "healing"))
+		if err != nil {
+			return frame, Event{}, err
+		}
+	}
+	actualDamage := min(f.Battle.NPC.HPCurrent, damageEffect)
 	f.Battle.NPC.HPCurrent -= actualDamage
 	before, _ := character.RecoverResourceWithRemainder(f.Resources.Health.Current, f.Resources.Health.Maximum, f.Resources.Health.Remainder, f.Resources.Health.UpdatedAt, at, character.HealthRecoveryPeriod)
 	var err error
-	f.Resources, err = character.ChangeResources(f.Resources, character.ResourceChange{HP: Damage(heal, power, mastery, 0)}, at)
+	f.Resources, err = character.ChangeResources(f.Resources, character.ResourceChange{HP: healEffect}, at)
 	if err != nil {
 		return frame, Event{}, err
 	}
@@ -112,6 +167,6 @@ func PlayerEffect(frame Frame, damage, heal, power, mastery int, code, name stri
 	if f.Battle.NPC.HPCurrent == 0 {
 		f.Finish(Won, at)
 	}
-	event := f.Record(Event{Kind: "player_ability", Actor: "player", AbilityCode: code, AbilityName: name, Damage: actualDamage, Healing: after - before, OccurredAt: at})
+	event := f.Record(Event{Kind: "player_ability", Actor: "player", AbilityCode: code, AbilityName: name, Damage: actualDamage, Healing: after - before, Outcome: outcome, Absorbed: absorbed, HealingCritical: healingCritical, OccurredAt: at})
 	return f, event, nil
 }

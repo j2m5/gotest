@@ -63,8 +63,7 @@ func (r *CombatRepository) Use(ctx context.Context, actor character.Actor, battl
 	}
 	var at time.Time
 	var global *time.Time
-	var power, mastery int
-	err = tx.QueryRow(ctx, `SELECT clock_timestamp(),global_cooldown_ready_at,power,mastery FROM characters WHERE id=$1`, in.CharacterID).Scan(&at, &global, &power, &mastery)
+	err = tx.QueryRow(ctx, `SELECT clock_timestamp(),global_cooldown_ready_at FROM characters WHERE id=$1`, in.CharacterID).Scan(&at, &global)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +87,7 @@ func (r *CombatRepository) Use(ctx context.Context, actor character.Actor, battl
 		if actionErr == nil {
 			f.Resources = resources
 			var event combat.Event
-			f, event, err = combat.PlayerEffect(f, use.Ability.Damage, use.Ability.Heal, power, mastery, use.Ability.Code, use.Ability.Name, at)
+			f, event, err = combat.PlayerEffect(f, use.Ability.Damage, use.Ability.Heal, f.Power, f.Mastery, use.Ability.Code, use.Ability.Name, at)
 			if err != nil {
 				return nil, err
 			}

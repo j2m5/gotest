@@ -32,6 +32,190 @@ tags:
   - name: Forum
   - name: Health
 paths:
+  /api/equipment:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    get:
+      operationId: characterEquipment
+      tags: [Equipment]
+      summary: Equipped item instances and derived attributes of the selected character
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: character_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1 }
+      responses:
+        '200':
+          description: All 14 equipment slots and current attribute totals
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      operationId: changeEquipment
+      tags: [Equipment]
+      summary: Equip, replace or remove one owned item outside combat
+      description: Send the revision from the displayed equipment. A matching slot is a no-op; a stale revision otherwise gives equipment_changed. Never retry a mutation automatically.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentChange' }
+      responses:
+        '200':
+          description: Current equipment after the atomic change (or unchanged matching slot)
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/merchant:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    get:
+      operationId: merchantCatalog
+      tags: [Merchant]
+      summary: Equipment merchant offers for the selected character's class
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: character_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1 }
+      responses:
+        '200':
+          description: Merchant and eligible offers; purchase may precede the item's required level.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantCatalog' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/merchant/purchase:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    post:
+      operationId: merchantPurchase
+      tags: [Merchant]
+      summary: Atomically buy one class-compatible item for credits
+      description: Reuse request_id with the same offer and expected price after an uncertain result. A successful replay returns the original item ID and debit outcome.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PurchaseRequest' }
+      responses:
+        '200':
+          description: Purchase receipt or replay; balance_after is the original post-purchase balance.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PurchaseResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/merchant/sell:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    post:
+      operationId: merchantSell
+      tags: [Merchant]
+      summary: Atomically sell one owned unequipped item for credits
+      description: Reuse request_id with the same item and expected price after an uncertain result. A committed replay returns the original receipt despite later item or price changes. Selling requires an owned unequipped item outside combat and an active buy price.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleRequest' }
+      responses:
+        '200':
+          description: Sale receipt or replay; balance_after is the original post-sale balance.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaleResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/inventory:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    get:
+      operationId: characterInventory
+      tags: [Inventory]
+      summary: List the selected character's own item instances
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: character_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1 }
+        - name: before
+          in: query
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+      responses:
+        '200':
+          description: Up to 20 item instances, newest first.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/forum/categories:
     parameters:
       - $ref: '#/components/parameters/ExpectedAccount'
@@ -1743,6 +1927,184 @@ components:
       required: true
       schema: { type: string, pattern: '^session_token=' }
   schemas:
+    ItemStats:
+      type: object
+      additionalProperties: false
+      required: [mastery, endurance, power, force_tech_power, accuracy, alacrity, critical, defense, shield, absorption, armor_rating]
+      properties:
+        mastery: { type: integer, format: int32, minimum: 0 }
+        endurance: { type: integer, format: int32, minimum: 0 }
+        power: { type: integer, format: int32, minimum: 0 }
+        force_tech_power: { type: integer, format: int32, minimum: 0 }
+        accuracy: { type: integer, format: int32, minimum: 0 }
+        alacrity: { type: integer, format: int32, minimum: 0 }
+        critical: { type: integer, format: int32, minimum: 0 }
+        defense: { type: integer, format: int32, minimum: 0 }
+        shield: { type: integer, format: int32, minimum: 0 }
+        absorption: { type: integer, format: int32, minimum: 0 }
+        armor_rating: { type: integer, format: int32, minimum: 0 }
+    ItemTemplate:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, description, class_id, slot, required_level, quality, icon, stats]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        class_id: { type: integer, format: int32, minimum: 1 }
+        slot: { type: string, enum: [head, chest, wrists, hands, waist, legs, feet, main_hand, off_hand, ear, implant, relic] }
+        required_level: { type: integer, minimum: 1 }
+        quality: { type: string, enum: [standard, premium, prototype, artifact, legendary] }
+        icon: { type: string }
+        stats: { $ref: '#/components/schemas/ItemStats' }
+    Merchant:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, description, image]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        image: { type: string }
+    MerchantOffer:
+      type: object
+      additionalProperties: false
+      required: [id, template, price_credits]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        template: { $ref: '#/components/schemas/ItemTemplate' }
+        price_credits: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+    MerchantCatalog:
+      type: object
+      additionalProperties: false
+      required: [character_id, merchant, offers]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        merchant: { $ref: '#/components/schemas/Merchant' }
+        offers: { type: array, items: { $ref: '#/components/schemas/MerchantOffer' } }
+    PurchaseRequest:
+      type: object
+      additionalProperties: false
+      required: [character_id, offer_id, expected_price, request_id]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        offer_id: { type: integer, format: int32, minimum: 1 }
+        expected_price: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        request_id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9:._/-]{0,127}$', maxLength: 128 }
+    PurchaseResult:
+      type: object
+      additionalProperties: false
+      required: [purchase_id, character_id, item_id, price_credits, balance_after, replayed]
+      properties:
+        purchase_id: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        character_id: { type: integer, format: int32, minimum: 1 }
+        item_id: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        price_credits: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        balance_after: { $ref: '#/components/schemas/CurrencyBalance' }
+        replayed: { type: boolean }
+    SaleRequest:
+      type: object
+      additionalProperties: false
+      required: [character_id, item_id, expected_price, request_id]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        item_id: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        expected_price: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        request_id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9:._/-]{0,127}$', maxLength: 128 }
+    SaleResult:
+      type: object
+      additionalProperties: false
+      required: [sale_id, character_id, item_id, price_credits, balance_after, replayed]
+      properties:
+        sale_id: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        character_id: { type: integer, format: int32, minimum: 1 }
+        item_id: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        price_credits: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        balance_after: { $ref: '#/components/schemas/CurrencyBalance' }
+        replayed: { type: boolean }
+    InventoryItem:
+      type: object
+      additionalProperties: false
+      required: [id, template, created_at, equipped_slot, sell_price_credits]
+      properties:
+        id: { type: string, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        template: { $ref: '#/components/schemas/ItemTemplate' }
+        created_at: { type: string, format: date-time }
+        sell_price_credits:
+          allOf: [{ $ref: '#/components/schemas/CurrencyBalance' }]
+          description: Current merchant buy quote; zero means no available quote.
+        equipped_slot:
+          type: string
+          nullable: true
+          enum: [head, chest, wrists, hands, waist, legs, feet, main_hand, off_hand, ear, implant_1, implant_2, relic_1, relic_2]
+    EquipmentSlotCode:
+      type: string
+      enum: [head, chest, wrists, hands, waist, legs, feet, main_hand, off_hand, ear, implant_1, implant_2, relic_1, relic_2]
+    EquipmentSlot:
+      type: object
+      additionalProperties: false
+      required: [code, name, template_slot, item]
+      properties:
+        code: { $ref: '#/components/schemas/EquipmentSlotCode' }
+        name: { type: string }
+        template_slot: { type: string }
+        item:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/InventoryItem' }]
+    AttributeSummary:
+      type: object
+      additionalProperties: false
+      required: [base, equipment, total, base_hp, hp, health_bonus, damage_bonus, healing_bonus, armor_reduction, secondary]
+      properties:
+        base: { $ref: '#/components/schemas/ItemStats' }
+        equipment: { $ref: '#/components/schemas/ItemStats' }
+        total: { $ref: '#/components/schemas/ItemStats' }
+        base_hp: { type: integer, format: int32, minimum: 1 }
+        hp: { type: integer, format: int32, minimum: 1 }
+        health_bonus: { type: integer, format: int32, minimum: 0 }
+        damage_bonus: { type: integer, format: int32, minimum: 0 }
+        healing_bonus: { type: integer, format: int32, minimum: 0 }
+        armor_reduction: { type: number, minimum: 0, maximum: 100, description: Armor mitigation in percent }
+        secondary: { $ref: '#/components/schemas/SecondaryAttributes' }
+    SecondaryAttributes:
+      type: object
+      additionalProperties: false
+      required: [accuracy_percent, critical_chance, critical_bonus, defense_chance, shield_chance, absorption_percent]
+      properties:
+        accuracy_percent: { type: number, minimum: 0, maximum: 200 }
+        critical_chance: { type: number, minimum: 0, maximum: 100 }
+        critical_bonus: { type: number, minimum: 0, maximum: 100, description: Additional damage or healing on a critical result in percent }
+        defense_chance: { type: number, minimum: 0, maximum: 100 }
+        shield_chance: { type: number, minimum: 0, maximum: 100 }
+        absorption_percent: { type: number, minimum: 0, maximum: 100 }
+    EquipmentView:
+      type: object
+      additionalProperties: false
+      required: [character_id, revision, slots, attributes]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        revision: { $ref: '#/components/schemas/CurrencyBalance' }
+        slots: { type: array, minItems: 14, maxItems: 14, items: { $ref: '#/components/schemas/EquipmentSlot' } }
+        attributes: { $ref: '#/components/schemas/AttributeSummary' }
+    EquipmentChange:
+      type: object
+      additionalProperties: false
+      required: [character_id, slot, item_id, expected_revision]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        slot: { $ref: '#/components/schemas/EquipmentSlotCode' }
+        item_id: { type: string, nullable: true, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+        expected_revision: { $ref: '#/components/schemas/CurrencyBalance' }
+    InventoryList:
+      type: object
+      additionalProperties: false
+      required: [character_id, items, next_cursor]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        items: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/InventoryItem' } }
+        next_cursor: { type: string, nullable: true, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
     Token:
       type: string
       pattern: '^[0-9a-fA-F]{64}$'
@@ -1873,6 +2235,19 @@ components:
             - ability_cooldown
             - global_cooldown
             - insufficient_energy
+            - insufficient_funds
+            - merchant_unavailable
+            - offer_unavailable
+            - price_changed
+            - purchase_conflict
+            - sale_item_unavailable
+            - sale_item_equipped
+            - sale_conflict
+            - item_not_found
+            - equipment_changed
+            - equipment_incompatible
+            - equipment_level_required
+            - equipment_overflow
             - position_changed
             - world_access_denied
             - planet_changed
@@ -2080,6 +2455,17 @@ components:
           maxItems: 50
           items: { $ref: '#/components/schemas/BattleEvent' }
         next_after: { type: integer, format: int32, minimum: 1, nullable: true }
+    LootReward:
+      type: object
+      additionalProperties: false
+      required: [item_id, template]
+      properties:
+        item_id:
+          type: string
+          pattern: '^[1-9][0-9]{0,18}$'
+          maxLength: 19
+          description: Positive int64 inventory item ID encoded as a decimal string.
+        template: { $ref: '#/components/schemas/ItemTemplate' }
     BattleEvent:
       type: object
       additionalProperties: false
@@ -2092,6 +2478,13 @@ components:
         ability_name: { type: string }
         damage: { type: integer, format: int32, minimum: 0 }
         healing: { type: integer, format: int32, minimum: 0 }
+        outcome: { type: string, enum: [hit, miss, dodged, critical, shielded], description: Absent for legacy and non-damaging events }
+        absorbed: { type: integer, format: int32, minimum: 0, description: Damage prevented by the shield }
+        healing_critical: { type: boolean }
+        loot:
+          allOf:
+            - $ref: '#/components/schemas/LootReward'
+          description: Awarded item snapshot, present only on winning events with an item drop; absent for legacy and no-drop encounters.
         character_hp: { type: integer, format: int32, minimum: 0 }
         character_mp: { type: integer, format: int32, minimum: 0 }
         npc_hp: { type: integer, format: int32, minimum: 0 }
@@ -2963,7 +3356,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
     NotFound:
-      description: character_not_found; for unknown /api paths, route_not_found
+      description: character_not_found, merchant_unavailable, offer_unavailable or sale_item_unavailable; for unknown /api paths, route_not_found
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
         X-Request-ID: { $ref: '#/components/headers/RequestID' }
@@ -2982,7 +3375,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
     Conflict:
-      description: account_conflict, account_changed, email_already_verified or character_name_taken
+      description: account_conflict, account_changed, email_already_verified, character_name_taken, character_changed, character_required, character_in_battle, purchase_conflict, price_changed or insufficient_funds
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
         X-Request-ID: { $ref: '#/components/headers/RequestID' }

@@ -72,7 +72,8 @@ func TestCharacterStatBoundsOnInsertAndUpdate(t *testing.T) {
 		constraint string
 	}{
 		{"experience", -1, "characters_experience_nonnegative_check"},
-		{"hp", 0, "characters_hp_bounds_check"}, {"hp", -1, "characters_hp_bounds_check"},
+		// The equipment migration adds a stricter base-HP check, evaluated first.
+		{"hp", 0, "characters_base_hp_positive"}, {"hp", -1, "characters_base_hp_positive"},
 		{"hp_current", -1, "characters_hp_bounds_check"}, {"hp_current", 101, "characters_hp_bounds_check"},
 		{"mp", -1, "characters_mp_bounds_check"},
 		{"mp_current", -1, "characters_mp_bounds_check"}, {"mp_current", 101, "characters_mp_bounds_check"},

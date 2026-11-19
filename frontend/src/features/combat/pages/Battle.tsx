@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useAccount } from '../../../entities/account/context'
+import ItemCard from '../../../entities/item/ItemCard'
 import { Alert, Breadcrumbs, Button, ButtonLink, ResourceMeter } from '../../../shared/ui/kit'
 import { useCharacterCatalog } from '../../character/model/useCharacterCatalog'
 import GameLayout from '../../character/ui/GameLayout'
@@ -71,11 +72,15 @@ function BattleContent({ accountId, characterId, battleId }: { accountId: number
     {snapshot.error && <Alert variant="error">{snapshot.error} <Button variant="ghost" onClick={() => void session.refresh()}>Обновить</Button></Alert>}
     <CombatFeedback />
     {!active && <Alert variant={battle.status === 'won' ? 'success' : battle.status === 'defeated' ? 'error' : 'info'}>
-      {battle.status === 'won' ? <span className="combat-rewards">{reward ? <>Опыт: +{formatAmount(reward.experience)} · Кредиты: +{formatAmount(reward.credits)}</> : 'Победа. Загружаем награду…'}</span>
+      {battle.status === 'won' ? <span className="combat-rewards">{reward ? <>Опыт: +{formatAmount(reward.experience)} · Кредиты: +{formatAmount(reward.credits)}{!reward.loot && ' · Предметы не выпали.'}</> : 'Победа. Загружаем награду…'}</span>
         : battle.status === 'defeated' ? 'Вы остались в локации. Здоровье восстанавливается; опыт и кредиты сохранены.'
         : battle.status === 'retreated' ? 'Противник восстановил здоровье. Ваши ресурсы и кулдауны сохраняются.'
         : 'Встреча завершилась без награды. Противник снова доступен.'}
     </Alert>}
+    {battle.status === 'won' && reward?.loot && <section aria-labelledby="loot-heading" data-item-id={reward.loot.item_id}>
+      <h2 id="loot-heading">Добыча</h2>
+      <ItemCard item={reward.loot.template}><Link to="/inventory">В инвентарь</Link></ItemCard>
+    </section>}
     <section aria-labelledby="abilities-heading"><h2 id="abilities-heading">Умения</h2>
       {snapshot.loadout ? actions.length ? <AbilityBar actions={actions} onUse={id => { void session.use(id) }} /> : <p className="muted">У персонажа пока нет изученных умений.{active && ' Можно отступить из боя.'}</p>
         : <p className="muted" role="status">{snapshot.pending ? 'Применяем действие…' : 'Обновляем умения…'}</p>}

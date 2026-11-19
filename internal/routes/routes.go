@@ -27,6 +27,9 @@ type Options struct {
 	World                    *handlers.WorldHandler
 	NPC                      *handlers.NPCHandler
 	Wallet                   *handlers.WalletHandler
+	Merchant                 *handlers.MerchantHandler
+	Inventory                *handlers.InventoryHandler
+	Equipment                *handlers.EquipmentHandler
 	Abilities                *handlers.AbilityHandler
 	Combat                   *handlers.CombatHandler
 	ChatEvents               http.HandlerFunc
@@ -92,6 +95,8 @@ func New(h *handlers.Handler, characters *handlers.CharacterHandler, m *middlewa
 	}
 	bind("/api/abilities", "GET", m.Auth(abilities), false)
 	registerCombatRoutes(api, options.Combat, m)
+	registerMerchantRoutes(api, options.Merchant, options.Inventory, m)
+	registerEquipmentRoutes(api, options.Equipment, m)
 	balances := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 503, "not_ready", "Кошелёк недоступен", nil)
 	})

@@ -54,7 +54,10 @@ func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (
 	}
 	seedDir := filepath.Join("..", "..", "seeds")
 	historicalSchema := before != "" && before <= npcMigration
-	if historicalSchema || throughSeed != "" {
+	beforeItems := before != "" && before <= itemCatalogMigration
+	beforeMerchant := before != "" && before <= merchantMigration
+	beforeSales := before != "" && before <= merchantSalesMigration
+	if historicalSchema || beforeItems || beforeMerchant || beforeSales || throughSeed != "" {
 		// Historical tests need the matching schema/content snapshot. Keep
 		// production seeding strict; limit only this fixture's input files.
 		legacyDir := t.TempDir()
@@ -65,6 +68,15 @@ func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (
 		for _, path := range files {
 			name := filepath.Base(path)
 			if historicalSchema && ((name == "07_planets.sql" && before <= planetMigration) || (name == "08_locations.sql" && before <= locationMigration) || name >= "09_") {
+				continue
+			}
+			if beforeItems && name >= "23_" {
+				continue
+			}
+			if beforeMerchant && name >= "24_" {
+				continue
+			}
+			if beforeSales && name >= "25_" {
 				continue
 			}
 			if throughSeed != "" && name > throughSeed {

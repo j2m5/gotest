@@ -4,6 +4,151 @@
  */
 
 export interface paths {
+    "/api/equipment": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** Equipped item instances and derived attributes of the selected character */
+        get: operations["characterEquipment"];
+        /**
+         * Equip, replace or remove one owned item outside combat
+         * @description Send the revision from the displayed equipment. A matching slot is a no-op; a stale revision otherwise gives equipment_changed. Never retry a mutation automatically.
+         */
+        put: operations["changeEquipment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchant": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** Equipment merchant offers for the selected character's class */
+        get: operations["merchantCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchant/purchase": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atomically buy one class-compatible item for credits
+         * @description Reuse request_id with the same offer and expected price after an uncertain result. A successful replay returns the original item ID and debit outcome.
+         */
+        post: operations["merchantPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchant/sell": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atomically sell one owned unequipped item for credits
+         * @description Reuse request_id with the same item and expected price after an uncertain result. A committed replay returns the original receipt despite later item or price changes. Selling requires an owned unequipped item outside combat and an active buy price.
+         */
+        post: operations["merchantSell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** List the selected character's own item instances */
+        get: operations["characterInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forum/categories": {
         parameters: {
             query?: never;
@@ -1252,6 +1397,164 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ItemStats: {
+            /** Format: int32 */
+            mastery: number;
+            /** Format: int32 */
+            endurance: number;
+            /** Format: int32 */
+            power: number;
+            /** Format: int32 */
+            force_tech_power: number;
+            /** Format: int32 */
+            accuracy: number;
+            /** Format: int32 */
+            alacrity: number;
+            /** Format: int32 */
+            critical: number;
+            /** Format: int32 */
+            defense: number;
+            /** Format: int32 */
+            shield: number;
+            /** Format: int32 */
+            absorption: number;
+            /** Format: int32 */
+            armor_rating: number;
+        };
+        ItemTemplate: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            description: string;
+            /** Format: int32 */
+            class_id: number;
+            /** @enum {string} */
+            slot: "head" | "chest" | "wrists" | "hands" | "waist" | "legs" | "feet" | "main_hand" | "off_hand" | "ear" | "implant" | "relic";
+            required_level: number;
+            /** @enum {string} */
+            quality: "standard" | "premium" | "prototype" | "artifact" | "legendary";
+            icon: string;
+            stats: components["schemas"]["ItemStats"];
+        };
+        Merchant: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            description: string;
+            image: string;
+        };
+        MerchantOffer: {
+            /** Format: int32 */
+            id: number;
+            template: components["schemas"]["ItemTemplate"];
+            price_credits: string;
+        };
+        MerchantCatalog: {
+            /** Format: int32 */
+            character_id: number;
+            merchant: components["schemas"]["Merchant"];
+            offers: components["schemas"]["MerchantOffer"][];
+        };
+        PurchaseRequest: {
+            /** Format: int32 */
+            character_id: number;
+            /** Format: int32 */
+            offer_id: number;
+            expected_price: string;
+            request_id: string;
+        };
+        PurchaseResult: {
+            purchase_id: string;
+            /** Format: int32 */
+            character_id: number;
+            item_id: string;
+            price_credits: string;
+            balance_after: components["schemas"]["CurrencyBalance"];
+            replayed: boolean;
+        };
+        SaleRequest: {
+            /** Format: int32 */
+            character_id: number;
+            item_id: string;
+            expected_price: string;
+            request_id: string;
+        };
+        SaleResult: {
+            sale_id: string;
+            /** Format: int32 */
+            character_id: number;
+            item_id: string;
+            price_credits: string;
+            balance_after: components["schemas"]["CurrencyBalance"];
+            replayed: boolean;
+        };
+        InventoryItem: {
+            id: string;
+            template: components["schemas"]["ItemTemplate"];
+            /** Format: date-time */
+            created_at: string;
+            /** @description Current merchant buy quote; zero means no available quote. */
+            sell_price_credits: components["schemas"]["CurrencyBalance"];
+            /** @enum {string|null} */
+            equipped_slot: "head" | "chest" | "wrists" | "hands" | "waist" | "legs" | "feet" | "main_hand" | "off_hand" | "ear" | "implant_1" | "implant_2" | "relic_1" | "relic_2" | null;
+        };
+        /** @enum {string} */
+        EquipmentSlotCode: "head" | "chest" | "wrists" | "hands" | "waist" | "legs" | "feet" | "main_hand" | "off_hand" | "ear" | "implant_1" | "implant_2" | "relic_1" | "relic_2";
+        EquipmentSlot: {
+            code: components["schemas"]["EquipmentSlotCode"];
+            name: string;
+            template_slot: string;
+            item: components["schemas"]["InventoryItem"] | null;
+        };
+        AttributeSummary: {
+            base: components["schemas"]["ItemStats"];
+            equipment: components["schemas"]["ItemStats"];
+            total: components["schemas"]["ItemStats"];
+            /** Format: int32 */
+            base_hp: number;
+            /** Format: int32 */
+            hp: number;
+            /** Format: int32 */
+            health_bonus: number;
+            /** Format: int32 */
+            damage_bonus: number;
+            /** Format: int32 */
+            healing_bonus: number;
+            /** @description Armor mitigation in percent */
+            armor_reduction: number;
+            secondary: components["schemas"]["SecondaryAttributes"];
+        };
+        SecondaryAttributes: {
+            accuracy_percent: number;
+            critical_chance: number;
+            /** @description Additional damage or healing on a critical result in percent */
+            critical_bonus: number;
+            defense_chance: number;
+            shield_chance: number;
+            absorption_percent: number;
+        };
+        EquipmentView: {
+            /** Format: int32 */
+            character_id: number;
+            revision: components["schemas"]["CurrencyBalance"];
+            slots: components["schemas"]["EquipmentSlot"][];
+            attributes: components["schemas"]["AttributeSummary"];
+        };
+        EquipmentChange: {
+            /** Format: int32 */
+            character_id: number;
+            slot: components["schemas"]["EquipmentSlotCode"];
+            item_id: string | null;
+            expected_revision: components["schemas"]["CurrencyBalance"];
+        };
+        InventoryList: {
+            /** Format: int32 */
+            character_id: number;
+            items: components["schemas"]["InventoryItem"][];
+            next_cursor: string | null;
+        };
         /** @description Single-use opaque token from an email link */
         Token: string;
         /** @description Between 8 and 72 UTF-8 bytes, inclusive; not a character-count limit */
@@ -1303,7 +1606,7 @@ export interface components {
         ErrorResponse: {
             error: string;
             /** @enum {string} */
-            code: "invalid_json" | "invalid_request" | "unsupported_media_type" | "request_too_large" | "method_not_allowed" | "route_not_found" | "origin_forbidden" | "rate_limited" | "internal_error" | "unauthenticated" | "validation_failed" | "invalid_credentials" | "email_unverified" | "account_conflict" | "account_changed" | "email_already_verified" | "verification_token_invalid" | "password_reset_unavailable" | "password_reset_token_invalid" | "character_not_found" | "character_name_taken" | "character_class_mismatch" | "not_ready" | "account_banned" | "forbidden" | "social_not_found" | "chat_banned" | "character_required" | "character_changed" | "character_in_battle" | "npc_unavailable" | "combat_conflict" | "battle_not_found" | "battle_finished" | "character_defeated" | "ability_unavailable" | "ability_cooldown" | "global_cooldown" | "insufficient_energy" | "position_changed" | "world_access_denied" | "planet_changed" | "location_not_found" | "locations_unavailable" | "planet_not_found" | "ban_active" | "forum_not_found" | "forum_banned" | "forum_closed" | "forum_conflict";
+            code: "invalid_json" | "invalid_request" | "unsupported_media_type" | "request_too_large" | "method_not_allowed" | "route_not_found" | "origin_forbidden" | "rate_limited" | "internal_error" | "unauthenticated" | "validation_failed" | "invalid_credentials" | "email_unverified" | "account_conflict" | "account_changed" | "email_already_verified" | "verification_token_invalid" | "password_reset_unavailable" | "password_reset_token_invalid" | "character_not_found" | "character_name_taken" | "character_class_mismatch" | "not_ready" | "account_banned" | "forbidden" | "social_not_found" | "chat_banned" | "character_required" | "character_changed" | "character_in_battle" | "npc_unavailable" | "combat_conflict" | "battle_not_found" | "battle_finished" | "character_defeated" | "ability_unavailable" | "ability_cooldown" | "global_cooldown" | "insufficient_energy" | "insufficient_funds" | "merchant_unavailable" | "offer_unavailable" | "price_changed" | "purchase_conflict" | "sale_item_unavailable" | "sale_item_equipped" | "sale_conflict" | "item_not_found" | "equipment_changed" | "equipment_incompatible" | "equipment_level_required" | "equipment_overflow" | "position_changed" | "world_access_denied" | "planet_changed" | "location_not_found" | "locations_unavailable" | "planet_not_found" | "ban_active" | "forum_not_found" | "forum_banned" | "forum_closed" | "forum_conflict";
             fields?: {
                 [key: string]: string[];
             };
@@ -1466,6 +1769,11 @@ export interface components {
             /** Format: int32 */
             next_after: number | null;
         };
+        LootReward: {
+            /** @description Positive int64 inventory item ID encoded as a decimal string. */
+            item_id: string;
+            template: components["schemas"]["ItemTemplate"];
+        };
         BattleEvent: {
             /** Format: int32 */
             sequence: number;
@@ -1479,6 +1787,19 @@ export interface components {
             damage: number;
             /** Format: int32 */
             healing: number;
+            /**
+             * @description Absent for legacy and non-damaging events
+             * @enum {string}
+             */
+            outcome?: "hit" | "miss" | "dodged" | "critical" | "shielded";
+            /**
+             * Format: int32
+             * @description Damage prevented by the shield
+             */
+            absorbed?: number;
+            healing_critical?: boolean;
+            /** @description Awarded item snapshot, present only on winning events with an item drop; absent for legacy and no-drop encounters. */
+            loot?: components["schemas"]["LootReward"];
             /** Format: int32 */
             character_hp: number;
             /** Format: int32 */
@@ -2076,7 +2397,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description character_not_found; for unknown /api paths, route_not_found */
+        /** @description character_not_found, merchant_unavailable, offer_unavailable or sale_item_unavailable; for unknown /api paths, route_not_found */
         NotFound: {
             headers: {
                 "Cache-Control": components["headers"]["NoStore"];
@@ -2099,7 +2420,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description account_conflict, account_changed, email_already_verified or character_name_taken */
+        /** @description account_conflict, account_changed, email_already_verified, character_name_taken, character_changed, character_required, character_in_battle, purchase_conflict, price_changed or insufficient_funds */
         Conflict: {
             headers: {
                 "Cache-Control": components["headers"]["NoStore"];
@@ -2208,6 +2529,266 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    characterEquipment: {
+        parameters: {
+            query: {
+                character_id: number;
+            };
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All 14 equipment slots and current attribute totals */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    changeEquipment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EquipmentChange"];
+            };
+        };
+        responses: {
+            /** @description Current equipment after the atomic change (or unchanged matching slot) */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquipmentView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["RequestTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    merchantCatalog: {
+        parameters: {
+            query: {
+                character_id: number;
+            };
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Merchant and eligible offers; purchase may precede the item's required level. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantCatalog"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    merchantPurchase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Purchase receipt or replay; balance_after is the original post-purchase balance. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["RequestTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    merchantSell: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleRequest"];
+            };
+        };
+        responses: {
+            /** @description Sale receipt or replay; balance_after is the original post-sale balance. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["RequestTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    characterInventory: {
+        parameters: {
+            query: {
+                character_id: number;
+                before?: string;
+            };
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 item instances, newest first. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     forumCategories: {
         parameters: {
             query?: never;

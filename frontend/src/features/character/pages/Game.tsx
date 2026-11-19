@@ -23,5 +23,10 @@ export default function Game() {
         Галактическая война
       </Link>
     </nav>
+    <nav className="section-menu section-menu--home" aria-labelledby="equipment-heading">
+      <h2 id="equipment-heading">Снаряжение</h2>
+      <Link to="/merchant"><img className="icon" src="/images/icons/market.png" alt="" width={25} height={25} />Торговец</Link>
+      <Link to="/inventory"><img className="icon" src="/images/icons/inventory.png" alt="" width={25} height={25} />Инвентарь</Link>
+    </nav>
   </GameLayout>
 }

@@ -17,7 +17,10 @@ import (
 	"gotest/internal/character"
 	"gotest/internal/combat"
 	"gotest/internal/db"
+	"gotest/internal/equipment"
 	"gotest/internal/handlers"
+	"gotest/internal/inventory"
+	"gotest/internal/merchant"
 	"gotest/internal/middleware"
 	"gotest/internal/notification"
 	"gotest/internal/npc"
@@ -71,7 +74,7 @@ func characterFlowRouter(t *testing.T, s *testStorage, mail notification.Sender,
 	}, nil)
 	workerCtx, cancel := context.WithCancel(context.Background())
 	combatHub := realtime.NewCharacterHub(workerCtx, authService, "")
-	combatRepository := db.NewCombatRepository(s.pool).WithNotifications(combatHub.NotifyCharacter)
+	combatRepository := seededCombatRepository(s.pool, ordinaryCombatSeed).WithNotifications(combatHub.NotifyCharacter)
 	combatDone := make(chan struct{})
 	go func() { defer close(combatDone); combat.NewWorker(combatRepository, nil).Run(workerCtx) }()
 	done := make(chan struct{})
@@ -84,6 +87,9 @@ func characterFlowRouter(t *testing.T, s *testStorage, mail notification.Sender,
 		World:     handlers.NewWorldHandler(world.NewService(db.NewWorldRepository(s.pool))),
 		NPC:       handlers.NewNPCHandler(npc.NewService(db.NewNPCRepository(s.pool))),
 		Wallet:    handlers.NewWalletHandler(wallet.NewService(db.NewWalletRepository(s.pool))),
+		Merchant:  handlers.NewMerchantHandler(merchant.NewService(db.NewMerchantRepository(s.pool))),
+		Inventory: handlers.NewInventoryHandler(inventory.NewService(db.NewInventoryRepository(s.pool))),
+		Equipment: handlers.NewEquipmentHandler(equipment.NewService(db.NewEquipmentRepository(s.pool).WithNotifications(combatHub.NotifyCharacter))),
 		Abilities: handlers.NewAbilityHandler(ability.NewService(db.NewAbilityRepository(s.pool))),
 		Combat:    handlers.NewCombatHandler(combat.NewService(combatRepository)), CombatEvents: combatHub.ServeHTTP,
 	})

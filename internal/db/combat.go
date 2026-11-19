@@ -11,11 +11,20 @@ import (
 )
 
 type CombatRepository struct {
-	pool   *pgxpool.Pool
-	notify func(int)
+	pool       *pgxpool.Pool
+	notify     func(int)
+	seedSource func() ([32]byte, error)
 }
 
 func NewCombatRepository(pool *pgxpool.Pool) *CombatRepository { return &CombatRepository{pool: pool} }
+
+// WithSeedSource supplies trusted entropy, chiefly for deterministic integration
+// tests and failure injection. The application default is crypto/rand.
+func (r *CombatRepository) WithSeedSource(source func() ([32]byte, error)) *CombatRepository {
+	configured := *r
+	configured.seedSource = source
+	return &configured
+}
 
 // WithNotifications returns a configured copy; its nonblocking callback runs
 // only after a committed change. The database is still the durable source.

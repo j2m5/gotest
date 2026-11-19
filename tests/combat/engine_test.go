@@ -17,6 +17,8 @@ func engineFrame(t *testing.T) combat.Frame {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// These exact damage/regen fixtures retain the pre-randomness rules.
+	rules.Version, rules.Secondary = 2, nil
 	return combat.Frame{Battle: combat.Battle{ID: 1, CharacterID: 1, Status: combat.Active, CreatedAt: at,
 		NPC: combat.Opponent{HP: rules.HP, HPCurrent: rules.HP}}, Rules: rules,
 		Resources:    character.Resources{Health: character.Resource{Current: 100, Maximum: 100, UpdatedAt: at}, Energy: character.Resource{Current: 70, Maximum: 100, UpdatedAt: at}},
@@ -108,7 +110,7 @@ func TestCombatDueBoundaryDeathAndTimeout(t *testing.T) {
 		t.Fatal("NPC not released")
 	}
 	f = engineFrame(t)
-	f.Defense = math.MaxInt32
+	f.ArmorRating = math.MaxInt32
 	next, events, err = combat.Advance(f, f.Battle.CreatedAt.Add(24*time.Hour))
 	if err != nil || next.Battle.Status != combat.Expired || len(events) > 601 || !next.Battle.EndedAt.Equal(f.ExpiresAt) {
 		t.Fatalf("bounded timeout: %+v events %d %v", next, len(events), err)

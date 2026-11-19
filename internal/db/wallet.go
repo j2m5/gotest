@@ -17,18 +17,7 @@ func NewWalletRepository(pool *pgxpool.Pool) *WalletRepository { return &WalletR
 var _ wallet.Repository = (*WalletRepository)(nil)
 
 func (r *WalletRepository) readTransaction(ctx context.Context, actor character.Actor, expected int) (pgx.Tx, error) {
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return nil, err
-	}
-	if err = authenticateGameActor(ctx, tx, actor, false); err == nil {
-		err = requireSelectedCharacter(ctx, tx, actor, expected)
-	}
-	if err != nil {
-		rollbackCharacterTx(tx)
-		return nil, err
-	}
-	return tx, nil
+	return gameReadTransaction(ctx, r.pool, actor, expected)
 }
 
 func (r *WalletRepository) Balances(ctx context.Context, actor character.Actor, expected int) (*wallet.Balances, error) {

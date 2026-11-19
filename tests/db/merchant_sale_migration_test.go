@@ -1,0 +1,168 @@
+package db_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"gotest/internal/db"
+	"gotest/internal/seed"
+	"gotest/internal/wallet"
+)
+
+func TestMerchantSaleMigrationRoundTripPreservesExistingState(t *testing.T) {
+	s, ctx := characterTestStorageBefore(t, merchantSalesMigration)
+	mustExec(t, ctx, s, `INSERT INTO character_items(character_id,item_template_id)
+ SELECT 1,id FROM item_templates WHERE code='sith_warrior_starter_chest'`)
+	if _, err := db.NewWalletRepository(s.pool).Apply(ctx, walletOperation(1, wallet.Credits, 123, "before-sales")); err != nil {
+		t.Fatal(err)
+	}
+	const snapshot = `SELECT jsonb_build_array(
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM users t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM characters t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM wallets t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM wallet_entries t),
+ (SELECT jsonb_agg(to_jsonb(t)-'sold_at' ORDER BY id) FROM character_items t))::text`
+	var before, after string
+	if err := s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	for _, direction := range []string{"up", "down", "up"} {
+		executeMigration(t, ctx, s, merchantSalesMigration+"."+direction+".sql")
+		if err := s.pool.QueryRow(ctx, snapshot).Scan(&after); err != nil || before != after {
+			t.Fatalf("%s changed existing state: before=%s after=%s err=%v", direction, before, after, err)
+		}
+		if direction == "up" {
+			var sold int
+			if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM character_items WHERE sold_at IS NOT NULL`).Scan(&sold); err != nil || sold != 0 {
+				t.Fatalf("old items marked sold: %d %v", sold, err)
+			}
+		}
+	}
+	// Apply only the new seed after the new tables exist.
+	files, err := filepath.Glob(filepath.Join("..", "..", "seeds", "25_*.sql"))
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	seedDir := t.TempDir()
+	contents, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(seedDir, filepath.Base(files[0])), contents, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = seed.Run(ctx, s.pool, seedDir); err != nil {
+		t.Fatal(err)
+	}
+	var prices int
+	if err = s.pool.QueryRow(ctx, `SELECT count(*) FROM merchant_buy_prices`).Scan(&prices); err != nil || prices != 48 {
+		t.Fatal(prices, err)
+	}
+}
+
+func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
+	s, ctx := characterTestStorage(t, true)
+	rows, err := s.pool.Query(ctx, `SELECT t.quality,t.slot,p.price_credits,count(*)
+ FROM merchant_buy_prices p JOIN item_templates t ON t.id=p.item_template_id
+ GROUP BY t.quality,t.slot,p.price_credits ORDER BY t.quality,t.slot`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wants := map[string]int64{"premium:chest": 7, "premium:hands": 5, "premium:feet": 5,
+		"prototype:chest": 12, "prototype:hands": 8, "prototype:feet": 8}
+	groups := 0
+	for rows.Next() {
+		var quality, slot string
+		var price int64
+		var count int
+		if err = rows.Scan(&quality, &slot, &price, &count); err != nil {
+			t.Fatal(err)
+		}
+		want, ok := wants[quality+":"+slot]
+		if !ok || price != want || count != 8 {
+			t.Fatalf("unexpected buy prices %s %s %d x%d", quality, slot, price, count)
+		}
+		groups++
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil || groups != 6 {
+		t.Fatal(groups, err)
+	}
+	mustExec(t, ctx, s, `UPDATE merchant_buy_prices SET active=false,price_credits=99
+ WHERE item_template_id=(SELECT id FROM item_templates WHERE code='sith_warrior_vendor_chest')`)
+	const snapshot = `SELECT jsonb_agg(to_jsonb(t) ORDER BY merchant_id,item_template_id)::text FROM merchant_buy_prices t`
+	var before, after string
+	if err = s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err = seed.Run(ctx, s.pool, filepath.Join("..", "..", "seeds")); err != nil {
+			t.Fatal(err)
+		}
+		if err = s.pool.QueryRow(ctx, snapshot).Scan(&after); err != nil || after != before {
+			t.Fatalf("reseed changed buy prices: before=%s after=%s err=%v", before, after, err)
+		}
+	}
+}
+
+func TestMerchantSaleDowngradeRejectsReceiptsWithoutStateLoss(t *testing.T) {
+	s, ctx, actor, in, _ := saleFixture(t)
+	if _, err := db.NewMerchantRepository(s.pool).Sell(ctx, actor, in); err != nil {
+		t.Fatal(err)
+	}
+	const snapshot = `SELECT jsonb_build_array(
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM character_items t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM merchant_purchases t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM merchant_sales t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM wallets t),
+ (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM wallet_entries t))::text`
+	var before, after string
+	if err := s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(ctx, migrationSQL(t, merchantSalesMigration+".down.sql")); err == nil || !strings.Contains(err.Error(), "cannot remove merchant sale history") {
+		t.Fatalf("unsafe downgrade accepted: %v", err)
+	}
+	if _, err = conn.Exec(ctx, "ROLLBACK"); err != nil {
+		t.Fatal(err)
+	}
+	if err = conn.QueryRow(ctx, snapshot).Scan(&after); err != nil || after != before {
+		t.Fatalf("failed downgrade changed state: before=%s after=%s err=%v", before, after, err)
+	}
+}
+
+func TestMerchantSaleOwnerDeletionCascadesSoldPurchaseAndWalletHistory(t *testing.T) {
+	s, ctx, actor, in, _ := saleFixture(t)
+	if _, err := db.NewMerchantRepository(s.pool).Sell(ctx, actor, in); err != nil {
+		t.Fatal(err)
+	}
+	// Keep a second owner's funds to catch an overbroad history cascade.
+	if _, err := db.NewWalletRepository(s.pool).Apply(ctx, walletOperation(2, wallet.Credits, 11, "other-owner")); err != nil {
+		t.Fatal(err)
+	}
+	var walletID int64
+	if err := s.pool.QueryRow(ctx, `SELECT id FROM wallets WHERE character_id=1 AND currency='credits'`).Scan(&walletID); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, ctx, s, `UPDATE users SET character_id=NULL WHERE id=1; DELETE FROM characters WHERE id=1`)
+	var characters, items, purchases, sales, wallets, entries int
+	if err := s.pool.QueryRow(ctx, `SELECT
+ (SELECT count(*) FROM characters WHERE id=1),
+ (SELECT count(*) FROM character_items WHERE character_id=1),
+ (SELECT count(*) FROM merchant_purchases WHERE character_id=1),
+ (SELECT count(*) FROM merchant_sales WHERE character_id=1),
+ (SELECT count(*) FROM wallets WHERE character_id=1),
+ (SELECT count(*) FROM wallet_entries WHERE wallet_id=$1)`, walletID).Scan(&characters, &items, &purchases, &sales, &wallets, &entries); err != nil || characters+items+purchases+sales+wallets+entries != 0 {
+		t.Fatal("owner cascade retained state", characters, items, purchases, sales, wallets, entries, err)
+	}
+	if balance, count := walletState(t, ctx, s, 2, wallet.Credits); balance != 11 || count != 1 {
+		t.Fatalf("other owner's wallet changed: balance=%d entries=%d", balance, count)
+	}
+}

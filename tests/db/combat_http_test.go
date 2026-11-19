@@ -31,7 +31,9 @@ func TestCombatHTTPWithAutonomousWorker(t *testing.T) {
 	}
 	mustExec(t, ctx, s, `UPDATE abilities SET damage=100000,mp_cost=10 WHERE id=$1`, abilityID)
 	a := auth.NewService(s.AuthRepository, auth.Options{})
-	r := db.NewCombatRepository(s.pool)
+	// This scenario tests the worker/HTTP lifecycle and a one-hit victory;
+	// random combat outcomes are covered by the dedicated secondary tests.
+	r := seededCombatRepository(s.pool, ordinaryCombatSeed)
 	h, err := routes.New(handlers.NewHandler(a, false, a), handlers.NewCharacterHandler(character.NewService(db.NewCharacterRepository(s.pool))), middleware.NewMiddleware(a), routes.Options{
 		StaticDir: t.TempDir(), Combat: handlers.NewCombatHandler(combat.NewService(r)),
 	})

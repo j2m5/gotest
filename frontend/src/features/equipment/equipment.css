@@ -1,0 +1,9 @@
+.equipment-slots { display: grid; gap: 12px; padding: 0; list-style: none; }
+.equipment-slot__name { margin: 0 0 6px; font-size: 1rem; }
+.equipment-slot--empty { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; }
+.equipment-slot--empty .equipment-slot__name { margin: 0; }
+.equipment-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.equipment-choice .ui-field { max-width: 100%; }
+.secondary-stats > div { flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 3px 0; }
+.secondary-stats dd { margin-left: auto; text-align: right; }
+.secondary-stats small { display: block; }

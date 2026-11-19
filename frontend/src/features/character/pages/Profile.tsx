@@ -5,9 +5,12 @@ import { useCharacterResources } from '../../../entities/character/useCharacterR
 import { useCharacterCatalog } from '../model/useCharacterCatalog'
 import CatalogFeedback from '../ui/CatalogFeedback'
 import GameLayout from '../ui/GameLayout'
+import { useEquipment } from '../../equipment/model/useEquipment'
+import AttributePanel from '../../equipment/ui/AttributePanel'
+import { Alert, Button } from '../../../shared/ui/kit'
 
 export default function Profile() {
-  const { roster } = useAccount()
+  const { user, roster } = useAccount()
   const catalogState = useCharacterCatalog()
   const character = roster?.characters.find(item => item.id === roster.active_character_id)
   const resources = useCharacterResources(character)
@@ -20,8 +23,20 @@ export default function Profile() {
       <div><dt>Здоровье</dt><dd>{resources.hp} / {character.hp}</dd></div>
       <div><dt>Энергия</dt><dd>{resources.mp} / {character.mp}</dd></div>
     </dl>
+    {user && <ProfileAttributes key={`${user.id}:${character.id}`} accountId={user.id} characterId={character.id} />}
     <nav className="section-menu" aria-label="Разделы игры">
+      <Link to="/equipment">Экипировка</Link>
+      <Link to="/inventory">Инвентарь</Link>
       <Link to="/game"><img className="icon" src="/images/icons/home.png" alt="" width={25} height={25} />На главную</Link>
     </nav>
   </GameLayout>
+}
+
+function ProfileAttributes({ accountId, characterId }: { accountId: number; characterId: number }) {
+  const state = useEquipment(accountId, characterId)
+  return <>
+    {state.loading && <p role="status">Загрузка характеристик…</p>}
+    {state.error && <Alert variant="error">{state.error} <Button variant="secondary" onClick={() => void state.reload()}>Обновить характеристики</Button></Alert>}
+    {state.data && <AttributePanel attributes={state.data.attributes} />}
+  </>
 }

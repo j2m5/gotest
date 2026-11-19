@@ -262,3 +262,23 @@ export async function checkCombatExecutionContract() {
   // @ts-expect-error effects are calculated on the server
   await apiRequest('post', '/api/battles/use', { body: { character_id: 3, battle_id: '1', ability_id: 1, request_key: 'cast:1', damage: 100 } })
 }
+
+export async function checkSaleContract() {
+  const { sell } = await import('../../frontend/src/features/merchant/api')
+  const result = await sell({ character_id: 3, item_id: '9007199254740993', expected_price: '7', request_id: 'sale:1' }, 1)
+  result.sale_id satisfies string
+  result.item_id satisfies string
+  result.price_credits satisfies string
+  result.balance_after satisfies string
+  result.replayed satisfies boolean
+  const inventory = await apiRequest('get', '/api/inventory', { query: { character_id: 3 } })
+  inventory.items.forEach(item => item.sell_price_credits satisfies string)
+  // @ts-expect-error instance IDs remain decimal strings on writes
+  await sell({ character_id: 3, item_id: 9007199254740993, expected_price: '7', request_id: 'sale:2' }, 1)
+  // @ts-expect-error the confirmed quote is required
+  await sell({ character_id: 3, item_id: '1', request_id: 'sale:3' }, 1)
+  // @ts-expect-error sale amount is an int64 decimal string
+  result.price_credits.toFixed()
+  // @ts-expect-error sale calls require the expected account
+  await sell({ character_id: 3, item_id: '1', expected_price: '7', request_id: 'sale:4' })
+}

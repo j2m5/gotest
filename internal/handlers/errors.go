@@ -9,8 +9,11 @@ import (
 	"gotest/internal/auth"
 	"gotest/internal/character"
 	"gotest/internal/combat"
+	"gotest/internal/equipment"
 	"gotest/internal/forum"
 	"gotest/internal/httpapi"
+	"gotest/internal/inventory"
+	"gotest/internal/merchant"
 	"gotest/internal/npc"
 	"gotest/internal/observability"
 	"gotest/internal/presence"
@@ -26,6 +29,36 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *validation.Error
 	var banned *auth.AccountBannedError
 	switch {
+	case errors.Is(err, equipment.ErrInvalidInput):
+		httpapi.WriteError(w, 400, httpapi.CodeInvalidRequest, "Проверьте параметры экипировки", nil)
+	case errors.Is(err, equipment.ErrItemNotFound):
+		httpapi.WriteError(w, 404, "item_not_found", "Предмет не найден в инвентаре персонажа", nil)
+	case errors.Is(err, equipment.ErrChanged):
+		httpapi.WriteError(w, 409, "equipment_changed", "Экипировка уже изменилась. Обновите её перед следующим действием", nil)
+	case errors.Is(err, equipment.ErrIncompatible):
+		httpapi.WriteError(w, 409, "equipment_incompatible", "Вещь не подходит этому персонажу или слоту либо уже надета", nil)
+	case errors.Is(err, equipment.ErrLevelRequired):
+		httpapi.WriteError(w, 409, "equipment_level_required", "Персонаж ещё не достиг требуемого уровня вещи", nil)
+	case errors.Is(err, equipment.ErrOverflow):
+		httpapi.WriteError(w, 409, "equipment_overflow", "Превышен допустимый предел характеристик", nil)
+	case errors.Is(err, merchant.ErrInvalidInput), errors.Is(err, inventory.ErrInvalidInput):
+		httpapi.WriteError(w, 400, httpapi.CodeInvalidRequest, "Проверьте параметры покупки, продажи или инвентаря", nil)
+	case errors.Is(err, merchant.ErrUnavailable):
+		httpapi.WriteError(w, 404, "merchant_unavailable", "Торговец сейчас недоступен", nil)
+	case errors.Is(err, merchant.ErrOfferUnavailable):
+		httpapi.WriteError(w, 404, "offer_unavailable", "Эта вещь недоступна для покупки", nil)
+	case errors.Is(err, merchant.ErrItemUnavailable):
+		httpapi.WriteError(w, 404, "sale_item_unavailable", "Предмет недоступен для продажи", nil)
+	case errors.Is(err, merchant.ErrItemEquipped):
+		httpapi.WriteError(w, 409, "sale_item_equipped", "Сначала снимите предмет", nil)
+	case errors.Is(err, merchant.ErrSaleConflict):
+		httpapi.WriteError(w, 409, "sale_conflict", "Этот запрос уже использован для другой продажи", nil)
+	case errors.Is(err, merchant.ErrPriceChanged):
+		httpapi.WriteError(w, 409, "price_changed", "Цена изменилась. Обновите список товаров", nil)
+	case errors.Is(err, merchant.ErrConflict):
+		httpapi.WriteError(w, 409, "purchase_conflict", "Этот запрос уже использован для другой покупки", nil)
+	case errors.Is(err, wallet.ErrInsufficientFunds):
+		httpapi.WriteError(w, 409, "insufficient_funds", "Недостаточно кредитов", nil)
 	case errors.Is(err, combat.ErrInvalidInput):
 		httpapi.WriteError(w, 400, httpapi.CodeInvalidRequest, "Укажите корректные параметры боя", nil)
 	case errors.Is(err, combat.ErrInBattle):

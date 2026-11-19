@@ -24,8 +24,11 @@ import (
 	"gotest/internal/auth"
 	"gotest/internal/character"
 	"gotest/internal/combat"
+	"gotest/internal/equipment"
 	"gotest/internal/forum"
 	"gotest/internal/handlers"
+	"gotest/internal/inventory"
+	"gotest/internal/merchant"
 	"gotest/internal/middleware"
 	"gotest/internal/npc"
 	"gotest/internal/presence"
@@ -156,6 +159,9 @@ func contractServer(t *testing.T, tc contractCase) *httptest.Server {
 		World:        handlers.NewWorldHandler(world.NewService(&worldStub{empty: tc.empty, err: tc.characterErr})),
 		NPC:          handlers.NewNPCHandler(npc.NewService(&npcStub{empty: tc.empty, err: tc.characterErr})),
 		Wallet:       handlers.NewWalletHandler(wallet.NewService(&walletStub{empty: tc.empty, err: tc.characterErr})),
+		Merchant:     handlers.NewMerchantHandler(merchant.NewService(&merchantStub{empty: tc.empty, err: tc.characterErr})),
+		Inventory:    handlers.NewInventoryHandler(inventory.NewService(&inventoryStub{empty: tc.empty, err: tc.characterErr})),
+		Equipment:    handlers.NewEquipmentHandler(equipment.NewService(&equipmentStub{empty: tc.empty, err: tc.characterErr})),
 		Abilities:    handlers.NewAbilityHandler(ability.NewService(&abilityStub{empty: tc.empty, filled: tc.filled, err: tc.characterErr})),
 		Combat:       handlers.NewCombatHandler(combat.NewService(&combatStub{empty: tc.empty, err: tc.characterErr})),
 		CombatEvents: combatHub.ServeHTTP,
@@ -300,6 +306,16 @@ func TestOpenAPIOperations(t *testing.T) {
 		{name: "retreat battle", method: "POST", path: "/api/battles/retreat", body: `{"battle_id":"9007199254740993","character_id":10}`, status: 200},
 		{name: "battle events with cursor", method: "GET", path: "/api/battles/detail?battle_id=9007199254740993&character_id=10&after_sequence=1", status: 200},
 		{name: "ended battle empty page", method: "GET", path: "/api/battles/detail?battle_id=9007199254740993&character_id=10", empty: true, status: 200},
+		{name: "equipment slots and totals", method: "GET", path: "/api/equipment?character_id=10", status: 200},
+		{name: "equipment empty slots", method: "GET", path: "/api/equipment?character_id=10", empty: true, status: 200},
+		{name: "equipment equip exact id", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"9007199254740994","expected_revision":"9223372036854775807"}`, status: 200},
+		{name: "equipment remove", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":null,"expected_revision":"0"}`, empty: true, status: 200},
+		{name: "merchant class offers", method: "GET", path: "/api/merchant?character_id=10", status: 200},
+		{name: "merchant empty catalog", method: "GET", path: "/api/merchant?character_id=10", empty: true, status: 200},
+		{name: "merchant sale receipt exact integers", method: "POST", path: "/api/merchant/sell", body: saleBody, status: 200},
+		{name: "merchant purchase receipt exact integers", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"purchase:test"}`, status: 200},
+		{name: "inventory populated", method: "GET", path: "/api/inventory?character_id=10&before=9007199254740995", status: 200},
+		{name: "inventory empty", method: "GET", path: "/api/inventory?character_id=10", empty: true, status: 200},
 		{name: "wallet exact bigint balances", method: "GET", path: "/api/wallet?character_id=10", status: 200},
 		{name: "wallet history strings and cursor", method: "GET", path: "/api/wallet/history?character_id=10&before=9007199254740994", status: 200},
 		{name: "wallet empty history", method: "GET", path: "/api/wallet/history?character_id=10", empty: true, status: 200},
@@ -476,6 +492,38 @@ func TestOpenAPIErrorResponses(t *testing.T) {
 		{name: "ability insufficient energy", method: "POST", path: "/api/battles/use", body: `{"battle_id":"9007199254740993","character_id":10,"ability_id":1,"request_key":"cast:1"}`, characterErr: character.ErrInsufficientEnergy, status: 409},
 		{name: "retreat stale selection", method: "POST", path: "/api/battles/retreat", body: `{"battle_id":"9007199254740993","character_id":10}`, characterErr: character.ErrSelectionChanged, status: 409},
 		{name: "view foreign battle", method: "GET", path: "/api/battles/detail?battle_id=1&character_id=10", characterErr: combat.ErrNotFound, status: 404},
+		{name: "equipment missing character", method: "GET", path: "/api/equipment", invalidRequest: true, status: 400},
+		{name: "equipment unknown slot", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"belt","item_id":null,"expected_revision":"0"}`, invalidRequest: true, status: 400},
+		{name: "equipment missing item field", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","expected_revision":"0"}`, invalidRequest: true, status: 400},
+		{name: "equipment noncanonical revision", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":null,"expected_revision":"00"}`, invalidRequest: true, status: 400},
+		{name: "equipment missing revision", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":null}`, invalidRequest: true, status: 400},
+		{name: "equipment integer item id", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":123,"expected_revision":"0"}`, invalidRequest: true, status: 400},
+		{name: "equipment revision overflow", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"1","expected_revision":"9223372036854775808"}`, status: 400},
+		{name: "equipment no cookie", method: "GET", path: "/api/equipment?character_id=10", noCookie: true, invalidRequest: true, status: 401},
+		{name: "equipment wrong account", method: "GET", path: "/api/equipment?character_id=10", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
+		{name: "equipment conflicting revision", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"1","expected_revision":"0"}`, characterErr: equipment.ErrChanged, status: 409},
+		{name: "equipment level", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"1","expected_revision":"0"}`, characterErr: equipment.ErrLevelRequired, status: 409},
+		{name: "equipment incompatible", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"1","expected_revision":"0"}`, characterErr: equipment.ErrIncompatible, status: 409},
+		{name: "equipment overflow", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"1","expected_revision":"0"}`, characterErr: equipment.ErrOverflow, status: 409},
+		{name: "equipment missing item", method: "PUT", path: "/api/equipment", body: `{"character_id":10,"slot":"chest","item_id":"1","expected_revision":"0"}`, characterErr: equipment.ErrItemNotFound, status: 404},
+		{name: "merchant missing character", method: "GET", path: "/api/merchant", invalidRequest: true, status: 400},
+		{name: "inventory invalid cursor", method: "GET", path: "/api/inventory?character_id=10&before=0", invalidRequest: true, status: 400},
+		{name: "inventory overflow cursor", method: "GET", path: "/api/inventory?character_id=10&before=9223372036854775808", status: 400},
+		{name: "merchant wrong account", method: "GET", path: "/api/merchant?character_id=10", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
+		{name: "inventory no cookie", method: "GET", path: "/api/inventory?character_id=10", noCookie: true, invalidRequest: true, status: 401},
+		{name: "merchant changed character", method: "GET", path: "/api/merchant?character_id=10", characterErr: character.ErrSelectionChanged, status: 409},
+		{name: "merchant unavailable", method: "GET", path: "/api/merchant?character_id=10", characterErr: merchant.ErrUnavailable, status: 404},
+		{name: "purchase invalid price", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"01","request_id":"test"}`, invalidRequest: true, status: 400},
+		{name: "purchase price overflow", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"9223372036854775808","request_id":"test"}`, status: 400},
+		{name: "purchase invalid key", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"bad key"}`, invalidRequest: true, status: 400},
+		{name: "purchase unknown field", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"test","user_id":2}`, invalidRequest: true, status: 400},
+		{name: "purchase insufficient funds", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"test"}`, characterErr: wallet.ErrInsufficientFunds, status: 409},
+		{name: "purchase changed price", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"test"}`, characterErr: merchant.ErrPriceChanged, status: 409},
+		{name: "sale unavailable item", method: "POST", path: "/api/merchant/sell", body: saleBody, characterErr: merchant.ErrItemUnavailable, status: 404},
+		{name: "sale equipped item", method: "POST", path: "/api/merchant/sell", body: saleBody, characterErr: merchant.ErrItemEquipped, status: 409},
+		{name: "sale changed payload", method: "POST", path: "/api/merchant/sell", body: saleBody, characterErr: merchant.ErrSaleConflict, status: 409},
+		{name: "purchase changed payload", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"test"}`, characterErr: merchant.ErrConflict, status: 409},
+		{name: "purchase foreign offer", method: "POST", path: "/api/merchant/purchase", body: `{"character_id":10,"offer_id":1,"expected_price":"30","request_id":"test"}`, characterErr: merchant.ErrOfferUnavailable, status: 404},
 		{name: "wallet missing character", method: "GET", path: "/api/wallet", invalidRequest: true, status: 400},
 		{name: "wallet invalid character", method: "GET", path: "/api/wallet?character_id=2147483648", invalidRequest: true, status: 400},
 		{name: "wallet invalid cursor", method: "GET", path: "/api/wallet/history?character_id=10&before=0", invalidRequest: true, status: 400},

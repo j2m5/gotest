@@ -11,9 +11,12 @@ import (
 	"gotest/internal/combat"
 	"gotest/internal/config"
 	"gotest/internal/db"
+	"gotest/internal/equipment"
 	"gotest/internal/forum"
 	"gotest/internal/handlers"
+	"gotest/internal/inventory"
 	"gotest/internal/mailer"
+	"gotest/internal/merchant"
 	"gotest/internal/middleware"
 	"gotest/internal/notification"
 	"gotest/internal/npc"
@@ -123,6 +126,9 @@ func run(logger *slog.Logger) error {
 		World:        handlers.NewWorldHandler(world.NewService(db.NewWorldRepository(pool))),
 		NPC:          handlers.NewNPCHandler(npc.NewService(db.NewNPCRepository(pool))),
 		Wallet:       handlers.NewWalletHandler(wallet.NewService(db.NewWalletRepository(pool))),
+		Merchant:     handlers.NewMerchantHandler(merchant.NewService(db.NewMerchantRepository(pool))),
+		Inventory:    handlers.NewInventoryHandler(inventory.NewService(db.NewInventoryRepository(pool))),
+		Equipment:    handlers.NewEquipmentHandler(equipment.NewService(db.NewEquipmentRepository(pool).WithNotifications(combatHub.NotifyCharacter))),
 		Abilities:    handlers.NewAbilityHandler(ability.NewService(db.NewAbilityRepository(pool))),
 		Combat:       handlers.NewCombatHandler(combat.NewService(combatRepository)),
 		CombatEvents: combatHub.ServeHTTP,

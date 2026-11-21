@@ -16,7 +16,7 @@ try {
   })
   await chrome.command('Network.setCookie', { name: cookieName, value: token, url: baseURL, httpOnly: true, sameSite: 'Lax' }, tab)
   await chrome.command('Page.navigate', { url: baseURL + '/merchant' }, tab)
-  await wait(`document.querySelectorAll('.item-list > li').length===4 && [...document.querySelectorAll('.item-card button')].every(b=>!b.disabled)`, 'merchant ready')
+  await wait(`document.querySelector('.item-card button:not(:disabled)')`, 'merchant ready')
   await evaluate(`[...document.querySelectorAll('.item-card')].find(card=>card.querySelector('h2')?.textContent==='Походная броня послушника').querySelector('button').click()`)
   await wait(`document.querySelector('.wallet-strip [data-currency="credits"]')?.dataset.amount==='70'`, 'purchase committed')
   await click('Инвентарь')

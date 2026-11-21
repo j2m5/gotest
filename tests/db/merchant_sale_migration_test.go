@@ -64,26 +64,32 @@ func TestMerchantSaleMigrationRoundTripPreservesExistingState(t *testing.T) {
 
 func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 	s, ctx := characterTestStorage(t, true)
-	rows, err := s.pool.Query(ctx, `SELECT t.quality,t.slot,p.price_credits,count(*)
+	rows, err := s.pool.Query(ctx, `SELECT t.required_level,t.quality,t.slot,p.price_credits,count(*)
  FROM merchant_buy_prices p JOIN item_templates t ON t.id=p.item_template_id
- GROUP BY t.quality,t.slot,p.price_credits ORDER BY t.quality,t.slot`)
+ GROUP BY t.required_level,t.quality,t.slot,p.price_credits`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wants := map[string]int64{"premium:chest": 7, "premium:hands": 5, "premium:feet": 5,
-		"prototype:chest": 12, "prototype:hands": 8, "prototype:feet": 8,
-		"premium:main_hand": 6, "prototype:main_hand": 9}
+	type tier struct {
+		level         int
+		quality, slot string
+	}
+	wants := map[tier]int64{
+		{5, "premium", "main_hand"}: 6, {5, "prototype", "main_hand"}: 9, {7, "premium", "chest"}: 5,
+		{10, "premium", "chest"}: 7, {10, "premium", "hands"}: 5, {10, "premium", "feet"}: 5,
+		{10, "prototype", "chest"}: 12, {10, "prototype", "hands"}: 8, {10, "prototype", "feet"}: 8,
+	}
 	groups := 0
 	for rows.Next() {
-		var quality, slot string
+		var key tier
 		var price int64
 		var count int
-		if err = rows.Scan(&quality, &slot, &price, &count); err != nil {
+		if err = rows.Scan(&key.level, &key.quality, &key.slot, &price, &count); err != nil {
 			t.Fatal(err)
 		}
-		want, ok := wants[quality+":"+slot]
+		want, ok := wants[key]
 		if !ok || price != want || count != 8 {
-			t.Fatalf("unexpected buy prices %s %s %d x%d", quality, slot, price, count)
+			t.Fatalf("unexpected buy price for %+v: %d x%d", key, price, count)
 		}
 		groups++
 	}
@@ -92,7 +98,7 @@ func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 		t.Fatal(groups, err)
 	}
 	mustExec(t, ctx, s, `UPDATE merchant_buy_prices SET active=false,price_credits=99
- WHERE item_template_id IN (SELECT id FROM item_templates WHERE code IN ('sith_warrior_vendor_chest','sith_warrior_trophy_weapon'))`)
+ WHERE item_template_id IN (SELECT id FROM item_templates WHERE code IN ('sith_warrior_vendor_chest','sith_warrior_trophy_weapon','sith_warrior_field_chest'))`)
 	const snapshot = `SELECT jsonb_agg(to_jsonb(t) ORDER BY merchant_id,item_template_id)::text FROM merchant_buy_prices t`
 	var before, after string
 	if err = s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {

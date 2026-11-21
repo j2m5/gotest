@@ -65,17 +65,14 @@ func (r *CombatRepository) Start(ctx context.Context, actor character.Actor, in 
 		return nil, err
 	}
 	defer rollbackCharacterTx(tx)
-	change, err := r.startCombatInTx(ctx, tx, actor, in, combat.NPCStats{HP: 1}, true)
+	var rules combat.Rules
+	change, err := r.startCombatInTx(ctx, tx, actor, in, combat.NPCStats{HP: 1}, &rules)
 	if err != nil {
 		return nil, err
 	}
 	b := change.Battle
 	sequence := 0
 	if !change.Replayed {
-		rules, err := combat.RulesFor(b.NPC.Level, b.NPC.Rank)
-		if err != nil {
-			return nil, err
-		}
 		seedSource := r.seedSource
 		if seedSource == nil {
 			seedSource = combat.NewRollSeed

@@ -12,14 +12,14 @@ import (
 )
 
 // StartInTx reserves a shared NPC in the caller's READ COMMITTED transaction.
-// Stats must come from trusted server balance, never HTTP input. The future
-// combat executor initializes its pattern/events in this same transaction before
-// committing. Roll back on every error. No HTTP start is exposed until it can run.
+// The caller supplies trusted server stats and controls the transaction.
 func (r *CombatRepository) StartInTx(ctx context.Context, tx pgx.Tx, actor character.Actor, in combat.StartInput, stats combat.NPCStats) (*combat.Change, error) {
-	return r.startCombatInTx(ctx, tx, actor, in, stats, false)
+	return r.startCombatInTx(ctx, tx, actor, in, stats, nil)
 }
 
-func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor character.Actor, in combat.StartInput, stats combat.NPCStats, deriveRules bool) (*combat.Change, error) {
+// A new executable encounter returns its resolved rules through rules. A replay
+// uses the original encounter and never consults the current placement balance.
+func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor character.Actor, in combat.StartInput, stats combat.NPCStats, rules *combat.Rules) (*combat.Change, error) {
 	if err := combat.ValidateStart(in, stats); err != nil {
 		return nil, err
 	}
@@ -69,7 +69,6 @@ func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor
 	}
 	var npc combat.Opponent
 	var placement int
-	npc.SpawnID, npc.HP, npc.HPCurrent = in.NPCSpawnID, stats.HP, stats.HP
 	err = tx.QueryRow(ctx, `SELECT n.id,t.id,t.name,n.level,n.rank FROM npc_spawns s
  JOIN location_npcs n ON n.id=s.location_npc_id JOIN npc_templates t ON t.id=n.npc_template_id
  WHERE s.id=$1 AND n.location_id=$2 FOR SHARE OF n,t`, in.NPCSpawnID, locationID).Scan(&placement, &npc.TemplateID, &npc.Name, &npc.Level, &npc.Rank)
@@ -78,13 +77,6 @@ func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor
 	}
 	if err != nil {
 		return nil, err
-	}
-	if deriveRules {
-		rules, rulesErr := combat.RulesFor(npc.Level, npc.Rank)
-		if rulesErr != nil {
-			return nil, rulesErr
-		}
-		stats.HP = rules.HP
 	}
 	var lockedPlacement int
 	err = tx.QueryRow(ctx, `SELECT location_npc_id FROM npc_spawns WHERE id=$1 FOR UPDATE`, in.NPCSpawnID).Scan(&lockedPlacement)
@@ -107,6 +99,18 @@ func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor
 	}
 	if active || respawn != nil && at.Before(*respawn) {
 		return nil, combat.ErrNPCUnavailable
+	}
+	if rules != nil {
+		*rules, err = combat.RulesFor(npc.Level, npc.Rank)
+		if err != nil {
+			return nil, err
+		}
+		err = tx.QueryRow(ctx, `SELECT COALESCE(
+ (SELECT max_hp FROM location_npc_health WHERE location_npc_id=$1), $2::integer)`, placement, rules.HP).Scan(&rules.HP)
+		if err != nil {
+			return nil, err
+		}
+		stats.HP = rules.HP
 	}
 	resources, err := lockCharacterResources(ctx, tx, in.CharacterID)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"gotest/internal/character"
@@ -18,31 +19,46 @@ import (
 
 func TestMerchantCatalogContainsWeakerClassSetsAndPreservesEdits(t *testing.T) {
 	s, ctx, actor, _ := merchantFixture(t, 0)
-	rows, err := s.pool.Query(ctx, `SELECT v.code,v.icon,v.slot,v.required_level,v.quality,o.price_credits,
+	rows, err := s.pool.Query(ctx, `SELECT c.code,v.code,v.name,v.icon,v.slot,v.required_level,v.quality,o.price_credits,
  v.mastery,v.endurance,v.power,v.armor_rating,
+ v.weapon_damage+v.force_tech_power+v.accuracy+v.alacrity+v.critical+v.defense+v.shield+v.absorption,
+ v.source_id,v.source_url,
  v.mastery<n.mastery AND v.endurance<n.endurance AND v.power<n.power AND v.armor_rating<n.armor_rating,
  EXISTS(SELECT 1 FROM loot_table_entries l WHERE l.item_template_id=v.id)
  FROM merchant_offers o JOIN item_templates v ON v.id=o.item_template_id
- JOIN item_templates n ON n.code=replace(v.code,'_vendor_','_starter_') WHERE v.slot IN ('chest','hands','feet')`)
+ JOIN classes c ON c.id=v.class_id JOIN item_templates n ON n.code=c.code||'_starter_'||v.slot
+ WHERE v.slot IN ('chest','hands','feet') AND o.active`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	count := 0
+	names := map[string]bool{}
+	fieldClasses := map[string]bool{}
 	hashes := map[[32]byte]bool{}
 	for rows.Next() {
-		var code, icon, slot, quality string
-		var level, price, m, e, p, a int
+		var class, code, name, icon, slot, quality, sourceID, sourceURL string
+		var level, price, m, e, p, a, other int
 		var weaker, loot bool
-		if err = rows.Scan(&code, &icon, &slot, &level, &quality, &price, &m, &e, &p, &a, &weaker, &loot); err != nil {
+		if err = rows.Scan(&class, &code, &name, &icon, &slot, &level, &quality, &price, &m, &e, &p, &a, &other, &sourceID, &sourceURL, &weaker, &loot); err != nil {
 			t.Fatal(err)
 		}
-		want := [5]int{20, 5, 6, 1, 16}
-		if slot == "chest" {
-			want = [5]int{30, 8, 10, 2, 32}
+		want := [6]int{10, 20, 5, 6, 1, 16}
+		if code == class+"_field_chest" {
+			if slot != "chest" || fieldClasses[class] {
+				t.Fatalf("unexpected early chest for %s: %s", class, slot)
+			}
+			fieldClasses[class] = true
+			want = [6]int{7, 20, 4, 8, 1, 24}
+		} else if slot == "chest" {
+			want = [6]int{10, 30, 8, 10, 2, 32}
 		}
-		if level != 10 || quality != "premium" || !weaker || loot || [5]int{price, m, e, p, a} != want || icon != "images/items/"+code+".png" {
+		if quality != "premium" || !weaker || loot || other != 0 || [6]int{level, price, m, e, p, a} != want {
 			t.Fatalf("incorrect merchant item %s", code)
 		}
+		if name == "" || names[name] || icon != "images/items/"+code+".png" ||
+			len(sourceID) != 20 || !strings.HasPrefix(sourceURL, "https://swtor.jedipedia.net/en/itm/") {
+			t.Fatalf("invalid class appearance or source for %s", code)
+		}
+		names[name] = true
 		data, err := os.ReadFile(filepath.Join("..", "..", "frontend", "public", filepath.FromSlash(icon)))
 		if err != nil {
 			t.Fatal(err)
@@ -55,27 +71,26 @@ func TestMerchantCatalogContainsWeakerClassSetsAndPreservesEdits(t *testing.T) {
 			t.Fatalf("invalid/repeated icon: %s", icon)
 		}
 		hashes[sha256.Sum256(data)] = true
-		count++
 	}
 	rows.Close()
 	if err = rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if count != 24 {
-		t.Fatalf("merchant coverage %d", count)
+	if len(names) != 32 || len(fieldClasses) != 8 {
+		t.Fatalf("merchant armor coverage: %d templates, %d early chests", len(names), len(fieldClasses))
 	}
 	service := merchant.NewService(db.NewMerchantRepository(s.pool))
 	catalog, err := service.Catalog(ctx, actor, 1)
-	if err != nil || len(catalog.Offers) != 4 || catalog.CharacterID != 1 {
+	if err != nil || len(catalog.Offers) != 5 || catalog.CharacterID != 1 {
 		t.Fatalf("catalog %+v %v", catalog, err)
 	}
 	for _, o := range catalog.Offers {
-		if o.Template.Code[:len("sith_warrior")] != "sith_warrior" {
+		if !strings.HasPrefix(o.Template.Code, "sith_warrior_") {
 			t.Fatal("foreign class offer")
 		}
 	}
-	mustExec(t, ctx, s, `UPDATE merchant_offers SET price_credits=123,active=false WHERE id=(SELECT min(id) FROM merchant_offers);
- UPDATE merchants SET name='Edited merchant'; UPDATE item_templates SET mastery=77 WHERE code='sith_warrior_vendor_chest'`)
+	mustExec(t, ctx, s, `UPDATE merchant_offers SET price_credits=123,active=false WHERE item_template_id=(SELECT id FROM item_templates WHERE code='sith_warrior_field_chest');
+ UPDATE merchants SET name='Edited merchant'; UPDATE item_templates SET mastery=77 WHERE code IN ('sith_warrior_vendor_chest','sith_warrior_field_chest')`)
 	const snapshot = `SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM merchants t),(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM merchant_offers t),(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM item_templates t))::text`
 	var before, after string
 	if err = s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {

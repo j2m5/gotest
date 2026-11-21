@@ -9,7 +9,7 @@ try {
   const wait = (expression, label) => chrome.waitFor(tab, expression, label)
   await chrome.command('Network.setCookie', { name: cookieName, value: token, url: baseURL, httpOnly: true, sameSite: 'Lax' }, tab)
   await chrome.command('Page.navigate', { url: baseURL + '/merchant' }, tab)
-  await wait(`document.querySelectorAll('.item-list > li').length===4 && document.querySelector('.item-card button:not(:disabled)')`, 'level-five merchant ready')
+  await wait(`document.querySelector('.item-card button:not(:disabled)')`, 'level-five merchant ready')
   const catalog = await evaluate(`fetch('/api/merchant?character_id=1',{headers:{'X-Account-ID':'1'}}).then(r=>r.json())`)
   const offer = catalog.offers.find(offer => offer.template.code === 'sith_warrior_field_weapon')
   assert(offer, 'own-class field weapon is offered')

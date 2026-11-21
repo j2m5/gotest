@@ -27,7 +27,7 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, classID := range append(classIDs, 2147483647) {
-		for _, level := range []int{0, 1, 4, 5, 9, 10, 50} {
+		for _, level := range []int{0, 1, 4, 5, 6, 7, 9, 10, 50} {
 			items, err := repository.CatalogForClass(ctx, classID, level)
 			var want int
 			switch {
@@ -35,10 +35,12 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 				want = 0
 			case level < 5:
 				want = 1
-			case level < 10:
+			case level < 7:
 				want = 3
+			case level < 10:
+				want = 4
 			default:
-				want = 9
+				want = 10
 			}
 			if err != nil || items == nil || len(items) != want {
 				t.Fatalf("class %d level %d: %+v %v", classID, level, items, err)
@@ -69,14 +71,15 @@ func TestItemCatalogReadsNumericStatsAndExternalIdentityExactly(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := db.NewItemRepository(s.pool).CatalogForClass(ctx, classID, 10)
-	if err != nil || len(items) != 9 {
-		t.Fatalf("read items: %+v %v", items, err)
+	if err != nil {
+		t.Fatal(err)
 	}
 	want := item.Stats{Mastery: 1, Endurance: 2, Power: 3, ForceTechPower: 4, Accuracy: 5, Alacrity: 6, Critical: 7, Defense: 8, Shield: 9, Absorption: 10, ArmorRating: 11}
 	var chest item.Template
 	for _, definition := range items {
 		if definition.Code == "sith_warrior_starter_chest" {
 			chest = definition
+			break
 		}
 	}
 	if chest.Stats != want || chest.SourceID != "18446744073709551615" || chest.Description != "Individual balance" {

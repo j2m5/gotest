@@ -74,7 +74,8 @@ func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 	beforeMerchant := before != "" && before <= merchantMigration
 	beforeSales := before != "" && before <= merchantSalesMigration
 	beforeStartingLoadout := before != "" && before <= startingLoadoutMigration
-	if beforeStartingLoadout || throughSeed != "" {
+	beforeNPCHealth := before != "" && before <= npcHealthMigration
+	if beforeNPCHealth || throughSeed != "" {
 		// Historical tests need the matching schema/content snapshot. Keep
 		// production seeding strict; limit only this fixture's input files.
 		legacyDir := t.TempDir()
@@ -97,6 +98,9 @@ func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 				continue
 			}
 			if beforeStartingLoadout && name >= "26_" {
+				continue
+			}
+			if beforeNPCHealth && name >= "30_" {
 				continue
 			}
 			if throughSeed != "" && name > throughSeed {

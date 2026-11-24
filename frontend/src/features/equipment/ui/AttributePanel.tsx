@@ -4,6 +4,7 @@ import '../equipment.css'
 const primary = { mastery: 'Мастерство', endurance: 'Выносливость', power: 'Мощь', force_tech_power: 'Сила / техномощь', armor_rating: 'Броня' } as const
 const secondary = [
   { key: 'accuracy_percent', rating: 'accuracy', label: 'Точность' },
+  { key: 'alacrity_percent', rating: 'alacrity', label: 'Скорость' },
   { key: 'critical_chance', rating: 'critical', label: 'Шанс критического эффекта' },
   { key: 'critical_bonus', rating: 'critical', label: 'Дополнительный критический урон и лечение' },
   { key: 'defense_chance', rating: 'defense', label: 'Шанс уклонения' },
@@ -34,6 +35,6 @@ export default function AttributePanel({ attributes }: { attributes: components[
         </dd>
       </div>)}
     </dl>
-    <p className="muted">Точность выше 100% снижает шанс уклонения противника. Шанс критического эффекта также растёт от мастерства.</p>
+    <p className="muted">Точность выше 100% снижает шанс уклонения противника. Шанс критического эффекта также растёт от мастерства. Скорость сокращает общую и личную перезарядку умений.</p>
   </section>
 }

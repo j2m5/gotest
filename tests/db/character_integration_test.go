@@ -37,21 +37,7 @@ func characterTestStorageBefore(t testing.TB, before string) (*testStorage, cont
 func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (*testStorage, context.Context) {
 	t.Helper()
 	s, ctx := authTestStorage(t, true)
-	files, err := filepath.Glob(filepath.Join("..", "..", "migrations", "*.up.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range files {
-		name := filepath.Base(path)
-		switch name {
-		case "000001_create_users.up.sql", "20260514075823_create_sessions.up.sql", "20260516144648_create_email_verifications.up.sql", "20261025000100_auth_hardening.up.sql", "20261028000100_social_moderation.up.sql":
-			continue // Applied by the auth fixture.
-		}
-		if before != "" && name >= before+".up.sql" {
-			continue
-		}
-		executeMigration(t, ctx, s, name)
-	}
+	applyCharacterMigrations(t, ctx, s, "", before)
 	if _, err := seed.Run(ctx, s.pool, testSeedDirectory(t, before, throughSeed)); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +52,27 @@ func characterTestStorageThroughSeed(t testing.TB, before, throughSeed string) (
 	return s, ctx
 }
 
+// Both bounds are exclusive. Historical encounters can resume on the full
+// current schema while retaining the catalog and player data of their period.
+func applyCharacterMigrations(t testing.TB, ctx context.Context, s *testStorage, after, before string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("..", "..", "migrations", "*.up.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range files {
+		name := filepath.Base(path)
+		switch name {
+		case "000001_create_users.up.sql", "20260514075823_create_sessions.up.sql", "20260516144648_create_email_verifications.up.sql", "20261025000100_auth_hardening.up.sql", "20261028000100_social_moderation.up.sql":
+			continue // Applied by the auth fixture.
+		}
+		if (after != "" && name <= after+".up.sql") || (before != "" && name >= before+".up.sql") {
+			continue
+		}
+		executeMigration(t, ctx, s, name)
+	}
+}
+
 func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 	t.Helper()
 	seedDir := filepath.Join("..", "..", "seeds")
@@ -75,7 +82,11 @@ func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 	beforeSales := before != "" && before <= merchantSalesMigration
 	beforeStartingLoadout := before != "" && before <= startingLoadoutMigration
 	beforeNPCHealth := before != "" && before <= npcHealthMigration
-	if beforeNPCHealth || throughSeed != "" {
+	beforePlacementExperience := before != "" && before <= placementExperienceMigration
+	beforeAbilityRanks := before != "" && before <= abilityRanksMigration
+	beforePlacementAttack := before != "" && before <= placementAttackMigration
+	beforeAchievements := before != "" && before <= pveAchievementsMigration
+	if beforeAchievements || throughSeed != "" {
 		// Historical tests need the matching schema/content snapshot. Keep
 		// production seeding strict; limit only this fixture's input files.
 		legacyDir := t.TempDir()
@@ -101,6 +112,18 @@ func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 				continue
 			}
 			if beforeNPCHealth && name >= "30_" {
+				continue
+			}
+			if beforePlacementExperience && name >= "32_" {
+				continue
+			}
+			if beforeAbilityRanks && name >= "37_" {
+				continue
+			}
+			if beforePlacementAttack && name >= "61_" {
+				continue
+			}
+			if beforeAchievements && name >= "62_" {
 				continue
 			}
 			if throughSeed != "" && name > throughSeed {

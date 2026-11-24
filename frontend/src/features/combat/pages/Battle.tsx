@@ -6,11 +6,12 @@ import { Alert, Breadcrumbs, Button, ButtonLink, ResourceMeter } from '../../../
 import { useCharacterCatalog } from '../../character/model/useCharacterCatalog'
 import GameLayout from '../../character/ui/GameLayout'
 import AbilityBar from '../../abilities/ui/AbilityBar'
-import { projectActions } from '../../abilities/model/readiness'
+import { nextAbilityRefreshMs, projectActions } from '../../abilities/model/readiness'
 import { useWallet } from '../../wallet/model/context'
 import { formatAmount } from '../../wallet/format'
 import { worldNavigation } from '../../world/api'
 import { useCombat } from '../model/context'
+import { achievementText } from '../model/eventText'
 import BattleLog from '../ui/BattleLog'
 import CombatFeedback from '../ui/CombatFeedback'
 import '../combat.css'
@@ -36,11 +37,27 @@ function BattleContent({ accountId, characterId, battleId }: { accountId: number
   const settled = useRef(new Set<string>())
   const [now, setNow] = useState(() => performance.now())
   const [returnPath, setReturnPath] = useState<string | null>(null)
+  const { loadout, receivedAt } = snapshot
   useEffect(() => { session.watch(battleId) }, [session, battleId])
   useEffect(() => {
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') setNow(performance.now()) }, 100)
-    return () => window.clearInterval(timer)
-  }, [])
+    if (!loadout) return
+    let timer: number
+    const tick = () => {
+      const time = performance.now()
+      setNow(time)
+      timer = window.setTimeout(tick, nextAbilityRefreshMs(loadout, time - receivedAt))
+    }
+    function onVisibility() {
+      window.clearTimeout(timer)
+      if (document.visibilityState === 'visible') timer = window.setTimeout(tick, 0)
+    }
+    onVisibility()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [loadout, receivedAt])
   useEffect(() => {
     const controller = new AbortController()
     worldNavigation(accountId, characterId, controller.signal).then(value => {
@@ -57,7 +74,7 @@ function BattleContent({ accountId, characterId, battleId }: { accountId: number
   if (!battle) return <><h1>Бой</h1>{snapshot.error ? <><Alert variant="error">{snapshot.error}</Alert><Button onClick={() => void session.refresh()}>Повторить загрузку</Button></> : <p role="status">Загрузка боя…</p>}<p><Link to="/galaxy">К галактике</Link></p></>
   const active = battle.status === 'active'
   const blocked = !active ? 'Бой завершён' : snapshot.pending ? 'Подождите…' : snapshot.unconfirmed ? 'Нужно подтверждение' : snapshot.error ? 'Обновите данные' : snapshot.loading ? 'Обновляем умения…' : ''
-  const actions = snapshot.loadout ? projectActions(snapshot.loadout, Math.max(0, now - snapshot.receivedAt), blocked) : []
+  const actions = loadout ? projectActions(loadout, Math.max(0, now - receivedAt), blocked) : []
   const reward = snapshot.events.find(event => event.kind === 'won')
   const outcomes = { active: 'Бой идёт', won: 'Победа', retreated: 'Вы отступили', defeated: 'Поражение', expired: 'Время боя истекло' }
   const ranks = { normal: 'Обычный', strong: 'Сильный', elite: 'Элитный' }
@@ -76,13 +93,16 @@ function BattleContent({ accountId, characterId, battleId }: { accountId: number
         : battle.status === 'defeated' ? 'Вы остались в локации. Здоровье восстанавливается; опыт и кредиты сохранены.'
         : battle.status === 'retreated' ? 'Противник восстановил здоровье. Ваши ресурсы и кулдауны сохраняются.'
         : 'Встреча завершилась без награды. Противник снова доступен.'}
+      {battle.status === 'won' && reward?.achievement && <div data-combat-achievement={reward.achievement.code}>
+        {achievementText(reward.achievement)}
+      </div>}
     </Alert>}
     {battle.status === 'won' && reward?.loot && <section aria-labelledby="loot-heading" data-item-id={reward.loot.item_id}>
       <h2 id="loot-heading">Добыча</h2>
       <ItemCard item={reward.loot.template}><Link to="/inventory">В инвентарь</Link></ItemCard>
     </section>}
     <section aria-labelledby="abilities-heading"><h2 id="abilities-heading">Умения</h2>
-      {snapshot.loadout ? actions.length ? <AbilityBar actions={actions} onUse={id => { void session.use(id) }} /> : <p className="muted">У персонажа пока нет изученных умений.{active && ' Можно отступить из боя.'}</p>
+      {loadout ? actions.length ? <AbilityBar actions={actions} globalCooldownMs={loadout.global_cooldown_ms} onUse={id => { void session.use(id) }} /> : <p className="muted">У персонажа пока нет изученных умений.{active && ' Можно отступить из боя.'}</p>
         : <p className="muted" role="status">{snapshot.pending ? 'Применяем действие…' : 'Обновляем умения…'}</p>}
     </section>
     <div className="combat-actions">

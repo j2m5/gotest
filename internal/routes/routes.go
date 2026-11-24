@@ -64,6 +64,7 @@ func New(h *handlers.Handler, characters *handlers.CharacterHandler, m *middlewa
 	}))
 	bind("/api/characters/catalog", "GET", m.Auth(characters.Catalog), false)
 	bind("/api/characters/profile", "GET", m.Auth(characters.Profile), false)
+	bind("/api/account/achievements", "GET", m.Auth(characters.AccountAchievements), false)
 	bind("/api/characters/active", "PUT", m.Auth(characters.SetActive), false)
 	planets := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, http.StatusServiceUnavailable, "not_ready", "Каталог планет недоступен", nil)

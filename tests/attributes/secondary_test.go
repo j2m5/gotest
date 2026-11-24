@@ -30,6 +30,23 @@ func TestSecondaryForUsesLevel50RatingCurves(t *testing.T) {
 	}
 }
 
+func TestAlacrityCurveUsesCombinedRatingAtLevel50(t *testing.T) {
+	for _, tc := range []struct {
+		base, equipped int
+		percent        float64
+	}{{0, 0, 0}, {60, 100, 1}, {320, 0, 1.9666666667}, {0, math.MaxInt32, 30}} {
+		summary, err := attributes.Calculate(item.Stats{Alacrity: tc.base}, item.Stats{Alacrity: tc.equipped}, 100)
+		if err != nil || math.Abs(summary.Secondary.AlacrityPercent-tc.percent) > 1e-8 {
+			t.Errorf("rating %d + %d: got %.10f%%, want %.10f%%, err %v", tc.base, tc.equipped, summary.Secondary.AlacrityPercent, tc.percent, err)
+		}
+	}
+	for _, invalid := range []float64{-1, 30.01, math.NaN(), math.Inf(1)} {
+		if (attributes.Secondary{AlacrityPercent: invalid}).Validate() == nil {
+			t.Errorf("invalid alacrity accepted: %v", invalid)
+		}
+	}
+}
+
 func TestSecondaryForUsesMasteryOnlyForCriticalChance(t *testing.T) {
 	withMastery, err := attributes.SecondaryFor(item.Stats{Mastery: 1000})
 	if err != nil {

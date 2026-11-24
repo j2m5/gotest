@@ -9,6 +9,7 @@ import (
 // Secondary contains percentage-based combat stats derived from rating totals.
 type Secondary struct {
 	AccuracyPercent   float64 `json:"accuracy_percent"`
+	AlacrityPercent   float64 `json:"alacrity_percent"`
 	CriticalChance    float64 `json:"critical_chance"`
 	CriticalBonus     float64 `json:"critical_bonus"`
 	DefenseChance     float64 `json:"defense_chance"`
@@ -19,6 +20,7 @@ type Secondary struct {
 // Validate checks that secondary percentages are finite and within their supported ranges.
 func (s Secondary) Validate() error {
 	if !finiteInRange(s.AccuracyPercent, 0, 200) ||
+		!ValidAlacrityPercent(s.AlacrityPercent) ||
 		!finiteInRange(s.CriticalChance, 0, 100) ||
 		!finiteInRange(s.CriticalBonus, 0, 100) ||
 		!finiteInRange(s.DefenseChance, 0, 100) ||
@@ -28,6 +30,9 @@ func (s Secondary) Validate() error {
 	}
 	return nil
 }
+
+// ValidAlacrityPercent includes the limiting value reached by large ratings.
+func ValidAlacrityPercent(percent float64) bool { return finiteInRange(percent, 0, 30) }
 
 func finiteInRange(v, min, max float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= min && v <= max
@@ -52,6 +57,7 @@ func SecondaryFor(stats item.Stats) (Secondary, error) {
 	masteryCritical := ratingPercent(stats.Mastery, .2, 12.93)
 	result := Secondary{
 		AccuracyPercent:   100 + ratingPercent(stats.Accuracy, .3, 3.2),
+		AlacrityPercent:   ratingPercent(stats.Alacrity, .3, 3.2),
 		CriticalChance:    5 + critical + masteryCritical,
 		CriticalBonus:     50 + critical,
 		DefenseChance:     5 + ratingPercent(stats.Defense, .3, 5),

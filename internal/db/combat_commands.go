@@ -80,7 +80,7 @@ func (r *CombatRepository) Use(ctx context.Context, actor character.Actor, battl
 	} else if actionErr == nil {
 		var use *ability.Use
 		var resources character.Resources
-		use, resources, actionErr = prepareOwnedUse(ctx, tx, in.CharacterID, f.Resources, owned, global, at)
+		use, resources, actionErr = prepareOwnedUse(ctx, tx, in.CharacterID, f.Resources, owned, global, at, f.Rules.PlayerAlacrityPercent)
 		if actionErr != nil && !readinessFailure(actionErr) {
 			return nil, actionErr
 		}

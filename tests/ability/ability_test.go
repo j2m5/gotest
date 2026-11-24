@@ -33,3 +33,14 @@ func TestAbilityAvailabilityUsesServerDeadlinesAndFullCost(t *testing.T) {
 		})
 	}
 }
+
+func TestEffectiveCooldownRoundsUpOnlyAfterApplyingSpeed(t *testing.T) {
+	for _, tc := range []struct {
+		base, want int
+		percent    float64
+	}{{1500, 1500, 0}, {1500, 1486, 1}, {6000, 5941, 1}, {6000, 4800, 25}, {0, 0, 30}, {1, 1, 30}, {86400000, 66461539, 30}} {
+		if got := ability.EffectiveCooldownMS(tc.base, tc.percent); got != tc.want {
+			t.Errorf("%d ms at %v%% speed = %d, want %d", tc.base, tc.percent, got, tc.want)
+		}
+	}
+}

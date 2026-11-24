@@ -27,7 +27,7 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, classID := range append(classIDs, 2147483647) {
-		for _, level := range []int{0, 1, 4, 5, 6, 7, 9, 10, 50} {
+		for _, level := range []int{0, 1, 4, 5, 6, 7, 9, 10, 14, 15, 16, 19, 20, 24, 25, 29, 30, 34, 35, 39, 40, 41, 44, 45, 46, 50} {
 			items, err := repository.CatalogForClass(ctx, classID, level)
 			var want int
 			switch {
@@ -39,11 +39,25 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 				want = 3
 			case level < 10:
 				want = 4
-			default:
+			case level < 15:
 				want = 10
+			case level < 20:
+				want = 14
+			case level < 25:
+				want = 16
+			case level < 30:
+				want = 18
+			case level < 35:
+				want = 20
+			case level < 40:
+				want = 22
+			case level < 45:
+				want = 24
+			default:
+				want = 26
 			}
 			if err != nil || items == nil || len(items) != want {
-				t.Fatalf("class %d level %d: %+v %v", classID, level, items, err)
+				t.Fatalf("class %d level %d: got %d items, want %d: %v", classID, level, len(items), want, err)
 			}
 			for i, template := range items {
 				if template.ClassID != classID || template.RequiredLevel > level ||

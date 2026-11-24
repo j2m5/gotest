@@ -74,6 +74,10 @@ form { margin-top: 14px; text-align: center; }
 .character-stats div { display: flex; gap: 6px; }
 .character-stats dt::after { content: ':'; }
 .character-stats dd { margin: 0; }
+.profile-achievements ul { list-style: none; padding: 0; margin: var(--space-2) 0; }
+.profile-achievements li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-1) 0; overflow-wrap: anywhere; }
+.profile-achievements li + li { border-top: var(--divider); }
+.profile-achievements time { color: var(--color-muted); font-size: .85rem; }
 .section-menu { border-top: var(--divider); padding-top: 8px; }
 .section-menu a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-control); }
 .section-menu a:hover { background: var(--color-surface-raised); }

@@ -81,7 +81,7 @@ func TestMerchantCatalogContainsWeakerClassSetsAndPreservesEdits(t *testing.T) {
 	}
 	service := merchant.NewService(db.NewMerchantRepository(s.pool))
 	catalog, err := service.Catalog(ctx, actor, 1)
-	if err != nil || len(catalog.Offers) != 5 || catalog.CharacterID != 1 {
+	if err != nil || len(catalog.Offers) != 7 || catalog.CharacterID != 1 {
 		t.Fatalf("catalog %+v %v", catalog, err)
 	}
 	for _, o := range catalog.Offers {

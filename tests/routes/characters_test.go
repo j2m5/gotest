@@ -31,6 +31,11 @@ func (s *characterStub) Catalog(context.Context) (*character.Catalog, error) {
 	s.calls++
 	return &character.Catalog{Factions: []character.Faction{{ID: 2, Code: "empire", Name: "Империя"}}, Classes: []character.Class{{ID: 8, FactionID: 2, Name: "Ситх"}}}, s.err
 }
+func (s *characterStub) AccountAchievements(_ context.Context, actor character.Actor) (*character.AccountAchievements, error) {
+	s.calls++
+	s.actor = actor
+	return &character.AccountAchievements{Achievements: []character.AccountAchievement{}}, s.err
+}
 func (s *characterStub) List(_ context.Context, actor character.Actor) (*character.Roster, error) {
 	s.calls++
 	s.actor = actor

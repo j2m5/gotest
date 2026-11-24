@@ -11,14 +11,22 @@ import (
 
 var ErrInvalidInput = errors.New("npc: invalid request")
 
+type VictoryAchievement struct {
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	CartelCoins int64  `json:"cartel_coins,string"`
+	Earned      bool   `json:"earned"`
+}
+
 type Instance struct {
-	ID            int    `json:"id"`
-	NPCTemplateID int    `json:"npc_template_id"`
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	Kind          string `json:"kind"`
-	Level         int    `json:"level"`
-	Rank          string `json:"rank"`
+	ID                 int                 `json:"id"`
+	NPCTemplateID      int                 `json:"npc_template_id"`
+	Name               string              `json:"name"`
+	Description        string              `json:"description"`
+	Kind               string              `json:"kind"`
+	Level              int                 `json:"level"`
+	Rank               string              `json:"rank"`
+	VictoryAchievement *VictoryAchievement `json:"victory_achievement,omitempty"`
 }
 
 type List struct {

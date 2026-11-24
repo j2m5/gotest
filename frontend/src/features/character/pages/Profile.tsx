@@ -4,6 +4,7 @@ import CharacterIdentity from '../../../entities/character/CharacterIdentity'
 import { useCharacterResources } from '../../../entities/character/useCharacterResources'
 import { useCharacterCatalog } from '../model/useCharacterCatalog'
 import CatalogFeedback from '../ui/CatalogFeedback'
+import AccountAchievements from '../ui/AccountAchievements'
 import GameLayout from '../ui/GameLayout'
 import { useEquipment } from '../../equipment/model/useEquipment'
 import AttributePanel from '../../equipment/ui/AttributePanel'
@@ -23,7 +24,7 @@ export default function Profile() {
       <div><dt>Здоровье</dt><dd>{resources.hp} / {character.hp}</dd></div>
       <div><dt>Энергия</dt><dd>{resources.mp} / {character.mp}</dd></div>
     </dl>
-    {user && <ProfileAttributes key={`${user.id}:${character.id}`} accountId={user.id} characterId={character.id} />}
+    {user && <ProfileDetails key={`${user.id}:${character.id}`} accountId={user.id} characterId={character.id} />}
     <nav className="section-menu" aria-label="Разделы игры">
       <Link to="/equipment">Экипировка</Link>
       <Link to="/inventory">Инвентарь</Link>
@@ -32,11 +33,12 @@ export default function Profile() {
   </GameLayout>
 }
 
-function ProfileAttributes({ accountId, characterId }: { accountId: number; characterId: number }) {
+function ProfileDetails({ accountId, characterId }: { accountId: number; characterId: number }) {
   const state = useEquipment(accountId, characterId)
   return <>
     {state.loading && <p role="status">Загрузка характеристик…</p>}
     {state.error && <Alert variant="error">{state.error} <Button variant="secondary" onClick={() => void state.reload()}>Обновить характеристики</Button></Alert>}
     {state.data && <AttributePanel attributes={state.data.attributes} />}
+    <AccountAchievements accountId={accountId} characterId={characterId} />
   </>
 }

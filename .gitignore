@@ -1,6 +1,7 @@
 .env
 .env.test
 .local/
+/.cache/go-build/
 /node_modules/
 /docs/superpowers/
 Email-Verification-Code.txt

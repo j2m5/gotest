@@ -20,7 +20,7 @@ func TestSecondaryCombatBrowserFlow(t *testing.T) {
 	token := strings.Repeat("f", 64)
 	actor := repositoryActor(t, ctx, s, 1, auth.TokenDigest(token))
 	mustExec(t, ctx, s, `INSERT INTO character_abilities(character_id,ability_id) SELECT c.id,a.ability_id FROM characters c JOIN class_abilities a ON a.class_id=c.class_id WHERE c.id=2`)
-	mustExec(t, ctx, s, `UPDATE characters SET accuracy=100,critical=200,defense=50,shield=120,absorption=200 WHERE id=2`)
+	mustExec(t, ctx, s, `UPDATE characters SET accuracy=100,alacrity=160,critical=200,defense=50,shield=120,absorption=200 WHERE id=2`)
 	r := seededCombatRepository(s.pool, combatSeedFor(t, "critical"))
 	start, err := r.Start(ctx, actor, in)
 	if err != nil {

@@ -105,9 +105,7 @@ func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor
 		if err != nil {
 			return nil, err
 		}
-		err = tx.QueryRow(ctx, `SELECT COALESCE(
- (SELECT max_hp FROM location_npc_health WHERE location_npc_id=$1), $2::integer)`, placement, rules.HP).Scan(&rules.HP)
-		if err != nil {
+		if err = applyPlacementCombatRules(ctx, tx, placement, rules); err != nil {
 			return nil, err
 		}
 		stats.HP = rules.HP
@@ -131,4 +129,43 @@ func (r *CombatRepository) startCombatInTx(ctx context.Context, tx pgx.Tx, actor
 		return nil, err
 	}
 	return &combat.Change{Battle: b}, nil
+}
+
+// Read health, experience and the entire attack cycle from the same catalog snapshot.
+func applyPlacementCombatRules(ctx context.Context, tx pgx.Tx, placement int, rules *combat.Rules) error {
+	rows, err := tx.Query(ctx, `SELECT COALESCE(h.max_hp, $2::integer), COALESCE(n.experience_reward, $3::integer),
+ COALESCE(s.attack_code, ''), COALESCE(s.delay_ms, 0)
+ FROM location_npcs n
+ LEFT JOIN location_npc_health h ON h.location_npc_id=n.id
+ LEFT JOIN location_npc_attack_steps s ON s.location_npc_id=n.id
+ WHERE n.id=$1 ORDER BY s.position`, placement, rules.HP, rules.Experience)
+	if err != nil {
+		return err
+	}
+	var pattern []combat.Step
+	var code string
+	var delayMS int64
+	tag, err := pgx.ForEachRow(rows, []any{&rules.HP, &rules.Experience, &code, &delayMS}, func() error {
+		if code == "" {
+			return nil
+		}
+		for _, step := range rules.Pattern {
+			if step.Code == code {
+				step.DelayMS = delayMS
+				pattern = append(pattern, step)
+				return nil
+			}
+		}
+		return combat.ErrInvalidRules
+	})
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	if len(pattern) > 0 {
+		rules.Pattern = pattern
+	}
+	return rules.Validate()
 }

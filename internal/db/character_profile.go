@@ -33,3 +33,37 @@ func (r *CharacterRepository) Profile(ctx context.Context, actor character.Actor
 	}
 	return profile, nil
 }
+
+func (r *CharacterRepository) AccountAchievements(ctx context.Context, actor character.Actor) (*character.AccountAchievements, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer rollbackCharacterTx(tx)
+	if err := authenticateGameActor(ctx, tx, actor, false); err != nil {
+		return nil, err
+	}
+	result := &character.AccountAchievements{Achievements: []character.AccountAchievement{}}
+	rows, err := tx.Query(ctx, `SELECT p.code,p.name,ua.created_at
+		FROM user_achievements ua JOIN battle_achievement_plans p
+		ON p.battle_id=ua.battle_id AND p.achievement_id=ua.achievement_id
+		WHERE ua.user_id=$1 ORDER BY ua.created_at DESC,ua.achievement_id ASC`, actor.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var entry character.AccountAchievement
+		if err := rows.Scan(&entry.Code, &entry.Name, &entry.EarnedAt); err != nil {
+			return nil, err
+		}
+		result.Achievements = append(result.Achievements, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return result, nil
+}

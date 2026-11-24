@@ -58,8 +58,7 @@ func TestCombatLootMigrationPreservesLegacyEncounters(t *testing.T) {
 			t.Fatal("migration changed gameplay data", direction, err)
 		}
 	}
-	executeMigration(t, ctx, s, merchantSalesMigration+".up.sql")
-	executeMigration(t, ctx, s, startingLoadoutMigration+".up.sql")
+	applyCharacterMigrations(t, ctx, s, battleLootMigration, "")
 	var abilityID int
 	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&abilityID); err != nil {
 		t.Fatal(err)

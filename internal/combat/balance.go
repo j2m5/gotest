@@ -11,16 +11,17 @@ const MaxBattleMilliseconds int64 = 600000
 // Rules is an immutable per-encounter snapshot. Changing the provisional balance
 // below affects new encounters only; it is never supplied by a player's request.
 type Rules struct {
-	Version     int                   `json:"version"`
-	HP          int                   `json:"hp"`
-	Defense     int                   `json:"defense"`
-	ArmorRating int                   `json:"armor_rating,omitempty"`
-	Secondary   *attributes.Secondary `json:"secondary,omitempty"`
-	Experience  int64                 `json:"experience"`
-	Credits     int64                 `json:"credits"`
-	RespawnMS   int64                 `json:"respawn_ms"`
-	DurationMS  int64                 `json:"duration_ms"`
-	Pattern     []Step                `json:"pattern"`
+	Version               int                   `json:"version"`
+	PlayerAlacrityPercent float64               `json:"player_alacrity_percent,omitempty"`
+	HP                    int                   `json:"hp"`
+	Defense               int                   `json:"defense"`
+	ArmorRating           int                   `json:"armor_rating,omitempty"`
+	Secondary             *attributes.Secondary `json:"secondary,omitempty"`
+	Experience            int64                 `json:"experience"`
+	Credits               int64                 `json:"credits"`
+	RespawnMS             int64                 `json:"respawn_ms"`
+	DurationMS            int64                 `json:"duration_ms"`
+	Pattern               []Step                `json:"pattern"`
 }
 
 type Step struct {
@@ -61,6 +62,9 @@ func (r Rules) Validate() error {
 		return ErrInvalidRules
 	}
 	if (r.Version >= 3 && (r.Secondary == nil || r.Secondary.Validate() != nil)) || (r.Version < 3 && r.Secondary != nil) {
+		return ErrInvalidRules
+	}
+	if !attributes.ValidAlacrityPercent(r.PlayerAlacrityPercent) || (r.Version < 4 && r.PlayerAlacrityPercent != 0) {
 		return ErrInvalidRules
 	}
 	for _, step := range r.Pattern {

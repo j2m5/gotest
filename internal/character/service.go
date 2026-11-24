@@ -38,6 +38,13 @@ func (s *Service) Profile(ctx context.Context, actor Actor, id int) (*PublicProf
 	return s.repository.Profile(ctx, actor, id)
 }
 
+func (s *Service) AccountAchievements(ctx context.Context, actor Actor) (*AccountAchievements, error) {
+	if err := checkActor(ctx, actor); err != nil {
+		return nil, err
+	}
+	return s.repository.AccountAchievements(ctx, actor)
+}
+
 func (s *Service) Create(ctx context.Context, actor Actor, input CreateInput) (*Character, error) {
 	if err := checkActor(ctx, actor); err != nil {
 		return nil, err

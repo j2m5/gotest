@@ -104,6 +104,16 @@ func (s *contractCharacters) Profile(context.Context, character.Actor, int) (*ch
 		Level: c.Level, Avatar: c.Avatar, AccountRole: "moderator"}, s.err
 }
 
+func (s *contractCharacters) AccountAchievements(ctx context.Context, actor character.Actor) (*character.AccountAchievements, error) {
+	result, err := s.characterStub.AccountAchievements(ctx, actor)
+	if !s.empty && err == nil {
+		result.Achievements = append(result.Achievements, character.AccountAchievement{
+			Code: "capital_elite_victory", Name: "Защитник столицы", EarnedAt: time.Date(2026, 11, 24, 14, 0, 0, 0, time.UTC),
+		})
+	}
+	return result, err
+}
+
 func (s *contractCharacters) Catalog(ctx context.Context) (*character.Catalog, error) {
 	catalog, err := s.characterStub.Catalog(ctx)
 	if s.populated {
@@ -322,6 +332,8 @@ func TestOpenAPIOperations(t *testing.T) {
 		{name: "empty NPC pool", method: "GET", path: "/api/npcs?character_id=10&location_id=7", empty: true, status: 200},
 		{name: "world move", method: "POST", path: "/api/world/move", body: `{"character_id":10,"location_id":7,"from_location_id":8}`, status: 200},
 		{name: "catalog filled fields", method: "GET", path: "/api/characters/catalog", filled: true, status: 200},
+		{name: "earned account achievement with date", method: "GET", path: "/api/account/achievements", status: 200},
+		{name: "empty account achievements", method: "GET", path: "/api/account/achievements", empty: true, status: 200},
 		{name: "public character profile null avatar", method: "GET", path: "/api/characters/profile?character_id=10", status: 200},
 		{name: "public character profile with avatar", method: "GET", path: "/api/characters/profile?character_id=10", filled: true, status: 200},
 		{name: "create character", method: "POST", path: "/api/characters", body: `{"name":"Malgus","faction_id":2,"class_id":8}`, status: 201},
@@ -563,6 +575,9 @@ func TestOpenAPIErrorResponses(t *testing.T) {
 		{name: "me account changed", method: "GET", path: "/api/auth/me", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
 		{name: "roster account changed", method: "GET", path: "/api/characters", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
 		{name: "catalog account changed", method: "GET", path: "/api/characters/catalog", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
+		{name: "account achievements no cookie", method: "GET", path: "/api/account/achievements", noCookie: true, invalidRequest: true, status: 401},
+		{name: "account achievements wrong account", method: "GET", path: "/api/account/achievements", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
+		{name: "account achievements storage failure", method: "GET", path: "/api/account/achievements", characterErr: failure, status: 500},
 		{name: "profile account changed", method: "GET", path: "/api/characters/profile?character_id=10", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
 		{name: "profile no cookie", method: "GET", path: "/api/characters/profile?character_id=10", noCookie: true, invalidRequest: true, status: 401},
 		{name: "profile missing", method: "GET", path: "/api/characters/profile?character_id=10", characterErr: character.ErrNotFound, status: 404},

@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCombat } from '../../combat/model/context'
 import CombatFeedback from '../../combat/ui/CombatFeedback'
 import { useCharacterResources } from '../../../entities/character/useCharacterResources'
+import { currencyNames, formatAmount } from '../../wallet/format'
 
 const ranks = { normal: 'Обычный', strong: 'Сильный', elite: 'Элитный' }
 const kinds = { humanoid: 'Гуманоид', droid: 'Дроид', beast: 'Зверь' }
@@ -35,6 +36,12 @@ export default function LocationNPCs({ accountId, characterId, locationId, onCon
               <h3>{npc.name}</h3>
               <p className="npc-meta"><span>Уровень {npc.level}</span><span className={`npc-rank--${npc.rank}`}>{ranks[npc.rank]}</span><span>{kinds[npc.kind]}</span></p>
               <p className="npc-description">{npc.description}</p>
+              {npc.victory_achievement && <p className="npc-achievement" data-npc-achievement={npc.victory_achievement.code}>
+                <strong>Достижение «{npc.victory_achievement.name}»</strong>{' '}
+                {npc.victory_achievement.earned
+                  ? <span className="npc-achievement-earned">Получено на аккаунте</span>
+                  : <>За первую победу на аккаунте · {currencyNames.cartel_coins} {formatAmount(npc.victory_achievement.cartel_coins, true)}</>}
+              </p>}
               <Button className="npc-attack" data-attack-npc={npc.id} disabled={unavailable} onClick={() => void attack(npc.id)}>Атаковать</Button>
             </div>
           </li>)}</ul>}

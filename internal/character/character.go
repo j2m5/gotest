@@ -4,6 +4,7 @@ package character
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
@@ -87,10 +88,21 @@ type Roster struct {
 	ActiveCharacterID *int        `json:"active_character_id"`
 }
 
+type AccountAchievement struct {
+	Code     string    `json:"code"`
+	Name     string    `json:"name"`
+	EarnedAt time.Time `json:"earned_at"`
+}
+
+type AccountAchievements struct {
+	Achievements []AccountAchievement `json:"achievements"`
+}
+
 type Repository interface {
 	Catalog(context.Context) (*Catalog, error)
 	List(context.Context, Actor) (*Roster, error)
 	Profile(context.Context, Actor, int) (*PublicProfile, error)
+	AccountAchievements(context.Context, Actor) (*AccountAchievements, error)
 	Create(context.Context, Actor, CreateInput) (*Character, error)
 	// A nil ID clears the shared selection and returns a nil character.
 	SetActive(context.Context, Actor, *int) (*Character, error)

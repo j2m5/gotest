@@ -144,9 +144,7 @@ func TestSecondaryMigrationRoundTripPreservesLegacyData(t *testing.T) {
 			t.Fatalf("%s changed characters", direction)
 		}
 	}
-	executeMigration(t, ctx, s, battleLootMigration+".up.sql")
-	executeMigration(t, ctx, s, merchantSalesMigration+".up.sql")
-	executeMigration(t, ctx, s, startingLoadoutMigration+".up.sql")
+	applyCharacterMigrations(t, ctx, s, secondaryMigration, "")
 	var abilityID int
 	if err := s.pool.QueryRow(ctx, `SELECT ability_id FROM character_abilities WHERE character_id=2 LIMIT 1`).Scan(&abilityID); err != nil {
 		t.Fatal(err)

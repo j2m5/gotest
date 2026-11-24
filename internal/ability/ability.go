@@ -3,12 +3,23 @@ package ability
 
 import (
 	"errors"
+	"math"
 	"time"
 
 	"gotest/internal/character"
 )
 
 const GlobalCooldownDuration = 1500 * time.Millisecond
+
+// EffectiveCooldownMS converts a template duration using the validated speed
+// bonus from the character or encounter. A cast becomes ready on a whole millisecond.
+func EffectiveCooldownMS(baseMS int, alacrityPercent float64) int {
+	return int(math.Ceil(float64(baseMS) * 100 / (100 + alacrityPercent)))
+}
+
+func GlobalCooldownMS(alacrityPercent float64) int64 {
+	return int64(EffectiveCooldownMS(int(GlobalCooldownDuration.Milliseconds()), alacrityPercent))
+}
 
 var (
 	ErrInvalidInput   = errors.New("ability: invalid request")
@@ -58,8 +69,10 @@ type Definition struct {
 
 type Owned struct {
 	Definition
-	ReadyAt      *time.Time   `json:"ready_at"`
-	Availability Availability `json:"availability"`
+	Rank                int          `json:"rank"`
+	EffectiveCooldownMS int          `json:"effective_cooldown_ms"`
+	ReadyAt             *time.Time   `json:"ready_at"`
+	Availability        Availability `json:"availability"`
 }
 
 type Loadout struct {

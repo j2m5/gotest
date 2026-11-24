@@ -22,6 +22,11 @@ func (r *repository) Catalog(context.Context) (*character.Catalog, error) {
 	r.calls++
 	return &character.Catalog{}, r.err
 }
+func (r *repository) AccountAchievements(_ context.Context, actor character.Actor) (*character.AccountAchievements, error) {
+	r.calls++
+	r.actor = actor
+	return &character.AccountAchievements{Achievements: []character.AccountAchievement{}}, r.err
+}
 func (r *repository) List(_ context.Context, actor character.Actor) (*character.Roster, error) {
 	r.calls++
 	r.actor = actor
@@ -46,6 +51,28 @@ func (r *repository) SetActive(_ context.Context, actor character.Actor, id *int
 	return &character.Character{ID: *id}, r.err
 }
 func owner() character.Actor { return character.Actor{UserID: 7, SessionHash: strings.Repeat("a", 64)} }
+
+func TestAccountAchievementsChecksActorAndContext(t *testing.T) {
+	repo := &repository{}
+	service := character.NewService(repo)
+	for _, actor := range []character.Actor{{}, {UserID: 7}, {SessionHash: "session"}} {
+		if _, err := service.AccountAchievements(context.Background(), actor); !errors.Is(err, character.ErrUnauthenticated) {
+			t.Fatalf("invalid actor: %v", err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := service.AccountAchievements(ctx, owner()); !errors.Is(err, context.Canceled) || repo.calls != 0 {
+		t.Fatalf("cancelled/invalid call reached repository: %v calls=%d", err, repo.calls)
+	}
+	if got, err := service.AccountAchievements(context.Background(), owner()); err != nil || got.Achievements == nil || repo.actor != owner() || repo.calls != 1 {
+		t.Fatalf("account read: %+v %v actor=%+v calls=%d", got, err, repo.actor, repo.calls)
+	}
+	repo.err = errors.New("repository failed")
+	if _, err := service.AccountAchievements(context.Background(), owner()); !errors.Is(err, repo.err) {
+		t.Fatalf("repository error lost: %v", err)
+	}
+}
 func createInput(name string) character.CreateInput {
 	return character.CreateInput{Name: name, FactionID: 2, ClassID: 8}
 }

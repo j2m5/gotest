@@ -71,15 +71,18 @@ try {
   await wait(s,"!!document.querySelector('.ability-bar button[aria-disabled=false]')",'active battle restored')
   const loadout = await request(s, '/api/abilities?character_id=2')
   assert.equal(loadout.status, 200)
-  assert.equal(loadout.body.abilities.length, 2, 'both class abilities are learned')
+  assert.deepEqual(loadout.body.abilities.map(a => a.rank), [1, 2], 'the same two learned abilities include the class upgrade')
+  assert.equal(await evaluate(s, "document.querySelectorAll('.ability-bar button').length"), 2)
   const typeLabels = { melee: 'Ближний бой', ranged: 'Дальний бой', force: 'Сила', tech: 'Технологии' }
   for (const ability of loadout.body.abilities) {
     const control = await evaluate(s, `(()=>{const b=document.querySelector('[data-ability-id="${ability.id}"]');return {text:b.textContent,label:b.getAttribute('aria-label')}})()`)
     assert(control.text.includes(typeLabels[ability.attack_type]), 'readable attack type')
     assert(control.text.includes(`Энергия: ${ability.mp_cost}`), 'own energy cost')
-    assert(control.text.includes(`Откат: ${(ability.cooldown_ms / 1000).toLocaleString('ru-RU')} с`), 'own cooldown')
+    assert(control.text.includes(`Откат: ${(ability.effective_cooldown_ms / 1000).toLocaleString('ru-RU')} с`), 'effective personal cooldown')
     assert(control.label.includes(typeLabels[ability.attack_type]), 'accessible attack type')
     assert(control.label.includes(`Базовый урон: ${ability.damage}`), 'accessible base damage')
+    assert.equal(control.text.includes(`Ранг ${ability.rank}`), ability.rank > 1, 'upgraded rank is visible without changing the ability button')
+    assert.equal(control.label.includes(`Ранг ${ability.rank}`), ability.rank > 1, 'upgraded rank is accessible')
   }
   assert.equal(await evaluate(s,'location.pathname'),battlePath)
   assert.equal((await request(s,'/api/characters/active','PUT',{character_id:1})).status,200)

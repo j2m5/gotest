@@ -14,6 +14,10 @@ export function publicCharacterProfile(accountId: number, characterId: number, s
   return apiRequest('get', '/api/characters/profile', { headers: { 'X-Account-ID': accountId }, query: { character_id: characterId }, signal })
 }
 
+export function accountAchievements(accountId: number, signal?: AbortSignal) {
+  return apiRequest('get', '/api/account/achievements', { headers: { 'X-Account-ID': accountId }, signal })
+}
+
 export function characterCatalog(accountId: number, signal?: AbortSignal) {
   return apiRequest('get', '/api/characters/catalog', { headers: { 'X-Account-ID': accountId }, signal })
 }

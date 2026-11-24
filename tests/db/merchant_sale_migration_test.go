@@ -70,6 +70,7 @@ func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer rows.Close()
 	type tier struct {
 		level         int
 		quality, slot string
@@ -78,6 +79,13 @@ func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 		{5, "premium", "main_hand"}: 6, {5, "prototype", "main_hand"}: 9, {7, "premium", "chest"}: 5,
 		{10, "premium", "chest"}: 7, {10, "premium", "hands"}: 5, {10, "premium", "feet"}: 5,
 		{10, "prototype", "chest"}: 12, {10, "prototype", "hands"}: 8, {10, "prototype", "feet"}: 8,
+		{15, "premium", "main_hand"}: 18, {15, "prototype", "main_hand"}: 25, {15, "prototype", "wrists"}: 12,
+		{20, "prototype", "main_hand"}: 35, {20, "prototype", "waist"}: 20,
+		{25, "prototype", "legs"}: 25, {25, "prototype", "head"}: 30,
+		{30, "prototype", "main_hand"}: 50, {30, "prototype", "hands"}: 40,
+		{35, "prototype", "feet"}: 45, {35, "prototype", "chest"}: 50,
+		{40, "prototype", "wrists"}: 55, {40, "prototype", "waist"}: 60,
+		{45, "prototype", "legs"}: 65, {45, "prototype", "head"}: 70,
 	}
 	groups := 0
 	for rows.Next() {
@@ -88,17 +96,23 @@ func TestMerchantSaleSeedPricesAndManualEditsSurviveFullReseed(t *testing.T) {
 			t.Fatal(err)
 		}
 		want, ok := wants[key]
-		if !ok || price != want || count != 8 {
+		wantCount := 8
+		if key == (tier{15, "premium", "main_hand"}) {
+			wantCount = 16 // Both field and swift weapons are sold for each class.
+		}
+		if !ok || price != want || count != wantCount {
 			t.Fatalf("unexpected buy price for %+v: %d x%d", key, price, count)
 		}
 		groups++
 	}
-	rows.Close()
 	if err = rows.Err(); err != nil || groups != len(wants) {
 		t.Fatal(groups, err)
 	}
 	mustExec(t, ctx, s, `UPDATE merchant_buy_prices SET active=false,price_credits=99
- WHERE item_template_id IN (SELECT id FROM item_templates WHERE code IN ('sith_warrior_vendor_chest','sith_warrior_trophy_weapon','sith_warrior_field_chest'))`)
+ WHERE item_template_id IN (SELECT id FROM item_templates WHERE code IN (
+ 'sith_warrior_vendor_chest','sith_warrior_trophy_weapon','sith_warrior_field_chest',
+ 'sith_warrior_trophy_gloves_30','sith_warrior_trophy_boots_35','sith_warrior_trophy_chest_35',
+ 'sith_warrior_trophy_legs_45','sith_warrior_trophy_helmet_45'))`)
 	const snapshot = `SELECT jsonb_agg(to_jsonb(t) ORDER BY merchant_id,item_template_id)::text FROM merchant_buy_prices t`
 	var before, after string
 	if err = s.pool.QueryRow(ctx, snapshot).Scan(&before); err != nil {

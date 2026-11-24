@@ -16,6 +16,7 @@ type CharacterService interface {
 	Catalog(context.Context) (*character.Catalog, error)
 	List(context.Context, character.Actor) (*character.Roster, error)
 	Profile(context.Context, character.Actor, int) (*character.PublicProfile, error)
+	AccountAchievements(context.Context, character.Actor) (*character.AccountAchievements, error)
 	Create(context.Context, character.Actor, character.CreateInput) (*character.Character, error)
 	SetActive(context.Context, character.Actor, *int) (*character.Character, error)
 }
@@ -42,6 +43,15 @@ func (h *CharacterHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, roster)
+}
+
+func (h *CharacterHandler) AccountAchievements(w http.ResponseWriter, r *http.Request) {
+	achievements, err := h.service.AccountAchievements(r.Context(), characterActor(r.Context()))
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, achievements)
 }
 
 func (h *CharacterHandler) Profile(w http.ResponseWriter, r *http.Request) {

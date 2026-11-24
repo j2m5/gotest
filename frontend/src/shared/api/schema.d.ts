@@ -984,6 +984,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/achievements": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List achievements earned by the signed-in account
+         * @description All of this account's characters share the list. An active character is optional. Titles reflect the original award.
+         */
+        get: operations["accountAchievements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/catalog": {
         parameters: {
             query?: never;
@@ -1539,6 +1569,8 @@ export interface components {
         };
         SecondaryAttributes: {
             accuracy_percent: number;
+            /** @description Speed bonus for the character's global and personal ability cooldowns. */
+            alacrity_percent: number;
             critical_chance: number;
             /** @description Additional damage or healing on a critical result in percent */
             critical_bonus: number;
@@ -1785,6 +1817,13 @@ export interface components {
             item_id: string;
             template: components["schemas"]["ItemTemplate"];
         };
+        /** @description Exact positive int64 reward, at most 9223372036854775807, encoded as a decimal string. */
+        AchievementCartelCoins: string;
+        BattleAchievementReward: {
+            code: string;
+            name: string;
+            cartel_coins: components["schemas"]["AchievementCartelCoins"];
+        };
         BattleEvent: {
             /** Format: int32 */
             sequence: number;
@@ -1811,6 +1850,8 @@ export interface components {
              */
             absorbed?: number;
             healing_critical?: boolean;
+            /** @description Newly granted account achievement snapshot, present only on the winning event that first grants it; absent for historical events and wins without a new grant. */
+            achievement?: components["schemas"]["BattleAchievementReward"];
             /** @description Awarded item snapshot, present only on winning events with an item drop; absent for legacy and no-drop encounters. */
             loot?: components["schemas"]["LootReward"];
             /** Format: int32 */
@@ -1844,6 +1885,7 @@ export interface components {
             observed_at: string;
             /** Format: date-time */
             global_ready_at: string | null;
+            /** @description Global cooldown duration for the next cast with the applicable speed bonus. */
             global_cooldown_ms: number;
             abilities: components["schemas"]["LearnedAbility"][];
         };
@@ -1859,6 +1901,11 @@ export interface components {
             attack_type: components["schemas"]["AttackType"];
             /**
              * Format: int32
+             * @description Current learned rank of the ability.
+             */
+            rank: number;
+            /**
+             * Format: int32
              * @description Base damage amount; combat applies attacker and target formulas.
              */
             damage: number;
@@ -1869,7 +1916,10 @@ export interface components {
             heal: number;
             /** Format: int32 */
             mp_cost: number;
+            /** @description Base cooldown of the ability template in milliseconds. */
             cooldown_ms: number;
+            /** @description Personal cooldown for the next cast after applying the speed bonus. */
+            effective_cooldown_ms: number;
             /** Format: date-time */
             ready_at: string | null;
             /**
@@ -1899,6 +1949,13 @@ export interface components {
             entries: components["schemas"]["WalletEntry"][];
             next_cursor: string | null;
         };
+        NPCVictoryAchievement: {
+            code: string;
+            name: string;
+            cartel_coins: components["schemas"]["AchievementCartelCoins"];
+            /** @description Whether any character on the authenticated account has earned this achievement. */
+            earned: boolean;
+        };
         NPCInstance: {
             /** Format: int32 */
             id: number;
@@ -1911,6 +1968,8 @@ export interface components {
             level: number;
             /** @enum {string} */
             rank: "normal" | "strong" | "elite";
+            /** @description Current first-victory reward and account status, present only for placements that grant an achievement. */
+            victory_achievement?: components["schemas"]["NPCVictoryAchievement"];
         };
         NPCList: {
             /** Format: int32 */
@@ -1991,6 +2050,15 @@ export interface components {
             characters: components["schemas"]["PublicCharacterProfile"][];
             /** Format: int32 */
             next_after_id: number | null;
+        };
+        AccountAchievement: {
+            code: string;
+            name: string;
+            /** Format: date-time */
+            earned_at: string;
+        };
+        AccountAchievements: {
+            achievements: components["schemas"]["AccountAchievement"][];
         };
         PublicCharacterProfile: {
             /** Format: int32 */
@@ -4077,6 +4145,43 @@ export interface operations {
             409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    accountAchievements: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Earned achievements, newest first, with ties ordered by ascending achievement ID. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountAchievements"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
         };
     };
     characterCatalog: {

@@ -131,6 +131,9 @@ func TestStarterLootCoverageAndReseedPreserveChanges(t *testing.T) {
  (SELECT count(*) FROM bindings WHERE level NOT BETWEEN $2 AND $3 OR
  drop_chance_bp<>CASE rank WHEN 'normal' THEN $4::int WHEN 'strong' THEN $5::int WHEN 'elite' THEN $6::int END)`,
 			band.code, band.min, band.max, band.normal, band.strong, band.elite).Scan(&entries, &assigned, &expected, &invalid)
+		if band.code == "starter_armor_10" {
+			expected -= 4 // Two capital droids and two strong enemies have their own lists.
+		}
 		if err != nil || entries != band.entries || assigned == 0 || assigned != expected || invalid != 0 {
 			t.Fatalf("%s: entries=%d assigned=%d expected=%d invalid=%d: %v", band.code, entries, assigned, expected, invalid, err)
 		}

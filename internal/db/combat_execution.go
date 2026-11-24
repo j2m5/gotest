@@ -4,15 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"gotest/internal/character"
 	"gotest/internal/combat"
-	"gotest/internal/progression"
-	"gotest/internal/wallet"
 )
+
+func decodeBattleRules(data []byte) (combat.Rules, error) {
+	var rules combat.Rules
+	if err := json.Unmarshal(data, &rules); err != nil {
+		return rules, err
+	}
+	return rules, rules.Validate()
+}
 
 func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Frame, error) {
 	f := combat.Frame{Battle: *b}
@@ -27,10 +32,7 @@ func loadExecution(ctx context.Context, tx pgx.Tx, b *combat.Battle) (combat.Fra
 	if err != nil {
 		return f, err
 	}
-	if err = json.Unmarshal(rules, &f.Rules); err != nil {
-		return f, err
-	}
-	if err = f.Rules.Validate(); err != nil {
+	if f.Rules, err = decodeBattleRules(rules); err != nil {
 		return f, err
 	}
 	if f.Rules.Version >= 3 {
@@ -73,6 +75,11 @@ func (r *CombatRepository) Start(ctx context.Context, actor character.Actor, in 
 	b := change.Battle
 	sequence := 0
 	if !change.Replayed {
+		stats, err := characterAttributes(ctx, tx, b.CharacterID)
+		if err != nil {
+			return nil, err
+		}
+		rules.PlayerAlacrityPercent = stats.Secondary.AlacrityPercent
 		seedSource := r.seedSource
 		if seedSource == nil {
 			seedSource = combat.NewRollSeed
@@ -100,6 +107,9 @@ func (r *CombatRepository) Start(ctx context.Context, actor character.Actor, in 
 		if err = planBattleLoot(ctx, tx, b, seed); err != nil {
 			return nil, err
 		}
+		if err = planBattleAchievement(ctx, tx, b); err != nil {
+			return nil, err
+		}
 		if err = appendCombatEvents(ctx, tx, b.ID, []combat.Event{event}); err != nil {
 			return nil, err
 		}
@@ -121,20 +131,11 @@ func (r *CombatRepository) saveExecution(ctx context.Context, tx pgx.Tx, before 
 		return nil
 	}
 	if f.Battle.Status == combat.Won && before.Battle.Status == combat.Active {
-		key := "pve:" + strconv.FormatInt(f.Battle.ID, 10)
-		xp, err := NewProgressionRepository(r.pool).GrantInTx(ctx, tx, progression.Reward{CharacterID: f.Battle.CharacterID, Key: key, Experience: f.Rules.Experience})
+		won, err := r.awardVictory(ctx, tx, f)
 		if err != nil {
 			return err
 		}
-		_, err = NewWalletRepository(r.pool).ApplyInTx(ctx, tx, wallet.Operation{CharacterID: f.Battle.CharacterID, Currency: wallet.Credits, Amount: f.Rules.Credits, Source: "pve", Key: key, Description: "Победа над " + f.Battle.NPC.Name})
-		if err != nil {
-			return err
-		}
-		loot, err := awardBattleLoot(ctx, tx, &f.Battle)
-		if err != nil {
-			return err
-		}
-		events = append(events, f.Record(combat.Event{Kind: "won", Actor: "system", Experience: xp.Change.Granted, Credits: f.Rules.Credits, Loot: loot, OccurredAt: *f.Battle.EndedAt}))
+		events = append(events, f.Record(won))
 	}
 	if f.Resources != before.Resources {
 		if err := saveCharacterResources(ctx, tx, f.Battle.CharacterID, f.Resources); err != nil {

@@ -10,6 +10,12 @@ import (
 	"gotest/internal/loot"
 )
 
+type AchievementReward struct {
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	CartelCoins int64  `json:"cartel_coins,string"`
+}
+
 type Event struct {
 	AttackType      ability.AttackType `json:"attack_type,omitempty"`
 	Sequence        int                `json:"sequence"`
@@ -27,6 +33,7 @@ type Event struct {
 	NPCHP           int                `json:"npc_hp"`
 	Experience      int64              `json:"experience,string"`
 	Credits         int64              `json:"credits,string"`
+	Achievement     *AchievementReward `json:"achievement,omitempty"`
 	Loot            *loot.Reward       `json:"loot,omitempty"`
 	OccurredAt      time.Time          `json:"occurred_at"`
 }

@@ -27,6 +27,10 @@ func (r *AbilityRepository) PrepareUseInTx(ctx context.Context, tx pgx.Tx, chara
 	if err != nil {
 		return nil, err
 	}
+	alacrity, err := characterAbilityAlacrity(ctx, tx, characterID)
+	if err != nil {
+		return nil, err
+	}
 	var at time.Time
 	var global *time.Time
 	// Read the clock after both locks: lock contention cannot make a stale time
@@ -34,7 +38,7 @@ func (r *AbilityRepository) PrepareUseInTx(ctx context.Context, tx pgx.Tx, chara
 	if err = tx.QueryRow(ctx, `SELECT clock_timestamp(),global_cooldown_ready_at FROM characters WHERE id=$1`, characterID).Scan(&at, &global); err != nil {
 		return nil, err
 	}
-	use, _, err := prepareOwnedUse(ctx, tx, characterID, resources, owned, global, at)
+	use, _, err := prepareOwnedUse(ctx, tx, characterID, resources, owned, global, at, alacrity)
 	return use, err
 }
 
@@ -49,7 +53,7 @@ func lockCombatAbility(ctx context.Context, tx pgx.Tx, characterID, abilityID in
 // The executor has already locked the character and learned ability and resolved
 // all NPC actions due at this database timestamp. Domain readiness errors occur
 // before any writes; SQL errors still require rolling back the whole transaction.
-func prepareOwnedUse(ctx context.Context, tx pgx.Tx, characterID int, resources character.Resources, owned ability.Owned, global *time.Time, at time.Time) (*ability.Use, character.Resources, error) {
+func prepareOwnedUse(ctx context.Context, tx pgx.Tx, characterID int, resources character.Resources, owned ability.Owned, global *time.Time, at time.Time, alacrity float64) (*ability.Use, character.Resources, error) {
 	hp, _ := character.RecoverResourceWithRemainder(resources.Health.Current, resources.Health.Maximum, resources.Health.Remainder, resources.Health.UpdatedAt, at, character.HealthRecoveryPeriod)
 	mp, _ := character.RecoverResourceWithRemainder(resources.Energy.Current, resources.Energy.Maximum, resources.Energy.Remainder, resources.Energy.UpdatedAt, at, character.EnergyRecoveryPeriod)
 	if err := ability.ReadinessError(ability.AvailabilityAt(owned.Definition, owned.ReadyAt, global, hp, mp, at)); err != nil {
@@ -64,7 +68,12 @@ func prepareOwnedUse(ctx context.Context, tx pgx.Tx, characterID int, resources 
 			return nil, resources, err
 		}
 	}
-	result := &ability.Use{Ability: owned.Definition, UsedAt: at, ReadyAt: at.Add(time.Duration(owned.CooldownMS) * time.Millisecond), GlobalReadyAt: at.Add(ability.GlobalCooldownDuration), EnergyRemaining: mp - owned.MPCost}
+	personalMS := ability.EffectiveCooldownMS(owned.CooldownMS, alacrity)
+	result := &ability.Use{
+		Ability: owned.Definition, UsedAt: at, EnergyRemaining: mp - owned.MPCost,
+		ReadyAt:       at.Add(time.Duration(personalMS) * time.Millisecond),
+		GlobalReadyAt: at.Add(time.Duration(ability.GlobalCooldownMS(alacrity)) * time.Millisecond),
+	}
 	if _, err = tx.Exec(ctx, `UPDATE characters SET global_cooldown_ready_at=$2 WHERE id=$1`, characterID, result.GlobalReadyAt); err != nil {
 		return nil, resources, err
 	}

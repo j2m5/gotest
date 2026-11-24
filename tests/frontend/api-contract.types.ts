@@ -164,7 +164,16 @@ export async function checkWorldContract() {
   ledger.entries[0].operation_key
   // @ts-expect-error no public currency mutation
   await apiRequest('post', '/api/wallet', { body: { amount: 100 } })
-  enemies.npcs.forEach(enemy => enemy.kind satisfies 'humanoid' | 'droid' | 'beast')
+  enemies.npcs.forEach(enemy => {
+    enemy.kind satisfies 'humanoid' | 'droid' | 'beast'
+    const preview = enemy.victory_achievement
+    if (preview) {
+      preview.code satisfies string
+      preview.name satisfies string
+      preview.cartel_coins satisfies string
+      preview.earned satisfies boolean
+    }
+  })
   // @ts-expect-error current location is required
   await apiRequest('get', '/api/npcs', { query: { character_id: 3 } })
   // @ts-expect-error instances are shared, not owned by a character
@@ -206,7 +215,9 @@ export async function checkAbilityContract() {
     ability.ready_at?.toUpperCase()
     ability.availability satisfies 'ready' | 'cooldown' | 'global_cooldown' | 'insufficient_energy' | 'defeated'
     ability.mp_cost.toFixed()
+    ability.effective_cooldown_ms.toFixed()
     ability.attack_type satisfies 'melee' | 'ranged' | 'force' | 'tech'
+    ability.rank.toFixed()
   })
   // @ts-expect-error casting requires an encounter via the combat API
   await apiRequest('post', '/api/abilities', { body: { character_id: 3, ability_id: 1 } })

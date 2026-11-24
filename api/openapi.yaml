@@ -27,6 +27,7 @@ servers:
   - url: /
 tags:
   - name: Auth
+  - name: Account
   - name: Characters
   - name: World
   - name: Forum
@@ -1217,6 +1218,29 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/account/achievements:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    get:
+      operationId: accountAchievements
+      tags: [Account]
+      summary: List achievements earned by the signed-in account
+      description: All of this account's characters share the list. An active character is optional. Titles reflect the original award.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Earned achievements, newest first, with ties ordered by ascending achievement ID.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountAchievements' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/characters/catalog:
     parameters:
       - $ref: '#/components/parameters/ExpectedAccount'
@@ -2075,9 +2099,10 @@ components:
     SecondaryAttributes:
       type: object
       additionalProperties: false
-      required: [accuracy_percent, critical_chance, critical_bonus, defense_chance, shield_chance, absorption_percent]
+      required: [accuracy_percent, alacrity_percent, critical_chance, critical_bonus, defense_chance, shield_chance, absorption_percent]
       properties:
         accuracy_percent: { type: number, minimum: 0, maximum: 200 }
+        alacrity_percent: { type: number, minimum: 0, maximum: 30, description: Speed bonus for the character's global and personal ability cooldowns. }
         critical_chance: { type: number, minimum: 0, maximum: 100 }
         critical_bonus: { type: number, minimum: 0, maximum: 100, description: Additional damage or healing on a critical result in percent }
         defense_chance: { type: number, minimum: 0, maximum: 100 }
@@ -2470,6 +2495,19 @@ components:
           maxLength: 19
           description: Positive int64 inventory item ID encoded as a decimal string.
         template: { $ref: '#/components/schemas/ItemTemplate' }
+    AchievementCartelCoins:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+      maxLength: 19
+      description: Exact positive int64 reward, at most 9223372036854775807, encoded as a decimal string.
+    BattleAchievementReward:
+      type: object
+      additionalProperties: false
+      required: [code, name, cartel_coins]
+      properties:
+        code: { type: string, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        cartel_coins: { $ref: '#/components/schemas/AchievementCartelCoins' }
     BattleEvent:
       type: object
       additionalProperties: false
@@ -2488,6 +2526,10 @@ components:
         outcome: { type: string, enum: [hit, miss, dodged, critical, shielded], description: Absent for legacy and non-damaging events }
         absorbed: { type: integer, format: int32, minimum: 0, description: Damage prevented by the shield }
         healing_critical: { type: boolean }
+        achievement:
+          allOf:
+            - $ref: '#/components/schemas/BattleAchievementReward'
+          description: Newly granted account achievement snapshot, present only on the winning event that first grants it; absent for historical events and wins without a new grant.
         loot:
           allOf:
             - $ref: '#/components/schemas/LootReward'
@@ -2518,7 +2560,7 @@ components:
         character: { $ref: '#/components/schemas/Character' }
         observed_at: { type: string, format: date-time }
         global_ready_at: { type: string, format: date-time, nullable: true }
-        global_cooldown_ms: { type: integer, minimum: 0 }
+        global_cooldown_ms: { type: integer, minimum: 0, description: Global cooldown duration for the next cast with the applicable speed bonus. }
         abilities:
           type: array
           items: { $ref: '#/components/schemas/LearnedAbility' }
@@ -2528,7 +2570,7 @@ components:
     LearnedAbility:
       type: object
       additionalProperties: false
-      required: [id, code, name, description, icon, attack_type, damage, heal, mp_cost, cooldown_ms, ready_at, availability]
+      required: [id, code, name, description, icon, attack_type, rank, damage, heal, mp_cost, cooldown_ms, effective_cooldown_ms, ready_at, availability]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         code: { type: string }
@@ -2536,6 +2578,7 @@ components:
         description: { type: string }
         icon: { type: string, nullable: true }
         attack_type: { $ref: '#/components/schemas/AttackType' }
+        rank: { type: integer, format: int32, minimum: 1, description: Current learned rank of the ability. }
         damage:
           type: integer
           format: int32
@@ -2543,7 +2586,8 @@ components:
           description: Base damage amount; combat applies attacker and target formulas.
         heal: { type: integer, format: int32, minimum: 0, description: Base healing amount. }
         mp_cost: { type: integer, format: int32, minimum: 0 }
-        cooldown_ms: { type: integer, minimum: 0, maximum: 86400000 }
+        cooldown_ms: { type: integer, minimum: 0, maximum: 86400000, description: Base cooldown of the ability template in milliseconds. }
+        effective_cooldown_ms: { type: integer, minimum: 0, maximum: 86400000, description: Personal cooldown for the next cast after applying the speed bonus. }
         ready_at: { type: string, format: date-time, nullable: true }
         availability:
           type: string
@@ -2582,6 +2626,15 @@ components:
           maxItems: 20
           items: { $ref: '#/components/schemas/WalletEntry' }
         next_cursor: { type: string, nullable: true, pattern: '^[1-9][0-9]{0,18}$', maxLength: 19 }
+    NPCVictoryAchievement:
+      type: object
+      additionalProperties: false
+      required: [code, name, cartel_coins, earned]
+      properties:
+        code: { type: string, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        cartel_coins: { $ref: '#/components/schemas/AchievementCartelCoins' }
+        earned: { type: boolean, description: Whether any character on the authenticated account has earned this achievement. }
     NPCInstance:
       type: object
       additionalProperties: false
@@ -2594,6 +2647,9 @@ components:
         kind: { type: string, enum: [humanoid, droid, beast] }
         level: { type: integer, minimum: 1 }
         rank: { type: string, enum: [normal, strong, elite] }
+        victory_achievement:
+          allOf: [{ $ref: '#/components/schemas/NPCVictoryAchievement' }]
+          description: Current first-victory reward and account status, present only for placements that grant an achievement.
     NPCList:
       type: object
       additionalProperties: false
@@ -2721,6 +2777,22 @@ components:
           maxItems: 50
           items: { $ref: '#/components/schemas/PublicCharacterProfile' }
         next_after_id: { type: integer, format: int32, minimum: 1, nullable: true }
+    AccountAchievement:
+      type: object
+      additionalProperties: false
+      required: [code, name, earned_at]
+      properties:
+        code: { type: string, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        earned_at: { type: string, format: date-time }
+    AccountAchievements:
+      type: object
+      additionalProperties: false
+      required: [achievements]
+      properties:
+        achievements:
+          type: array
+          items: { $ref: '#/components/schemas/AccountAchievement' }
     PublicCharacterProfile:
       type: object
       additionalProperties: false

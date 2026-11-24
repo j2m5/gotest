@@ -68,6 +68,24 @@ test('cleanup between journal pages discards the previous page', async () => {
   assert.deepEqual(f.session.getSnapshot().events, [reward])
   f.session.stop()
 })
+
+test('an archived achievement reward survives reloads without inventing grants for older wins', async () => {
+  const achievement = { code: 'capital_elite_victory', name: 'Защитник столицы', cartel_coins: '5' }
+  const reward = { sequence: 3, kind: 'won', experience: '10', credits: '3', achievement }
+  const archived = { ...detail([reward]), battle: { ...battle(), status: 'won' }, log_cleared_at: '2026-12-13T10:00:00Z' }
+  const f = setup({ detail: async () => archived })
+  await tick()
+  assert.deepEqual(f.session.getSnapshot().events[0].achievement, achievement)
+  await f.session.refresh()
+  assert.deepEqual(f.session.getSnapshot().events, [reward])
+  f.session.stop()
+
+  const { achievement: _achievement, ...legacyReward } = reward
+  const legacy = setup({ detail: async () => ({ ...archived, events: [legacyReward] }) })
+  await tick()
+  assert.equal(legacy.session.getSnapshot().events[0].achievement, undefined)
+  legacy.session.stop()
+})
 test('write cancels older reads; late snapshots never undo the accepted effect', async () => {
   const old = deferred(); let reads = 0, signal
   const f = setup({ current: async contextSignal => { reads++; if (reads === 2) { signal = contextSignal; return old.promise }; return { character: character(), battle: battle() } } })

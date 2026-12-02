@@ -24,11 +24,13 @@ var (
 type Status string
 
 const (
-	Active    Status = "active"
-	Retreated Status = "retreated"
-	Defeated  Status = "defeated"
-	Won       Status = "won"
-	Expired   Status = "expired"
+	Active         Status = "active"
+	Retreated      Status = "retreated"
+	Defeated       Status = "defeated"
+	Won            Status = "won"
+	Expired        Status = "expired"
+	Surrendered    Status = "surrendered"
+	OperationEnded Status = "operation_ended"
 )
 
 type Opponent struct {
@@ -42,13 +44,15 @@ type Opponent struct {
 }
 
 type Battle struct {
-	ID          int64      `json:"id,string"`
-	CharacterID int        `json:"character_id"`
-	LocationID  int        `json:"location_id"`
-	Status      Status     `json:"status"`
-	NPC         Opponent   `json:"npc"`
-	CreatedAt   time.Time  `json:"created_at"`
-	EndedAt     *time.Time `json:"ended_at"`
+	// OutpostRoundID is resolved under the write lock; it is never client input.
+	OutpostRoundID int64      `json:"-"`
+	ID             int64      `json:"id,string"`
+	CharacterID    int        `json:"character_id"`
+	LocationID     int        `json:"location_id"`
+	Status         Status     `json:"status"`
+	NPC            Opponent   `json:"npc"`
+	CreatedAt      time.Time  `json:"created_at"`
+	EndedAt        *time.Time `json:"ended_at"`
 }
 
 type State struct {
@@ -59,10 +63,11 @@ type State struct {
 // StartInput identifies an action. NPCStats is deliberately separate: combat
 // balance is supplied by trusted server code, never by a player's request.
 type StartInput struct {
-	CharacterID int    `json:"character_id"`
-	LocationID  int    `json:"location_id"`
-	NPCSpawnID  int    `json:"npc_spawn_id"`
-	Key         string `json:"request_key"`
+	CharacterID       int    `json:"character_id"`
+	LocationID        int    `json:"location_id"`
+	NPCSpawnID        int    `json:"npc_spawn_id"`
+	Key               string `json:"request_key"`
+	OutpostAssaultKey string `json:"outpost_assault_key,omitempty"`
 }
 type NPCStats struct{ HP int }
 type Change struct {

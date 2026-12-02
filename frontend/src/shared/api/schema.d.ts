@@ -4,6 +4,87 @@
  */
 
 export interface paths {
+    "/api/crafting": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** Professions, work and personal materials */
+        get: operations["craftingOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crafting/train": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Learn a profession or a basic recipe */
+        post: operations["craftingTrain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crafting/start": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a resource mission or manufacture one item */
+        post: operations["craftingStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipment": {
         parameters: {
             query?: never;
@@ -852,7 +933,7 @@ export interface paths {
         };
         /**
          * Read the selected character's location and travel permissions
-         * @description Reads never move the character. return_required means the next travel action returns to the faction capital.
+         * @description Includes the latest started major order and invasion for the character's faction when present. Major orders can open travel to neutral targets. An active invasion grants the attacking faction access to its occupied target. Reading preserves the current position. When return_required is true, the next move or travel action outside combat returns the character to the faction capital.
          */
         get: operations["worldNavigation"];
         put?: never;
@@ -916,6 +997,63 @@ export interface paths {
         get: operations["worldLocations"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/world/outposts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** Read outposts on the current planet */
+        get: operations["worldOutposts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/world/outposts/strike": {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Strike a hostile outpost in the character's current location
+         * @description Costs energy and uses the character global cooldown. Retry an uncertain action with the same request_key and assault_key. A stale assault cannot strike a later round. Capture rewards are delivered automatically to contributors.
+         */
+        post: operations["worldOutpostStrike"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1427,6 +1565,128 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CraftTrainInput: {
+            /** Format: int32 */
+            character_id: number;
+            /** @enum {string} */
+            kind: "profession" | "recipe";
+            /** Format: int32 */
+            target_id: number;
+            /** Format: int32 */
+            expected_price: number;
+            request_id: string;
+        };
+        CraftStartInput: {
+            /** Format: int32 */
+            character_id: number;
+            /** @enum {string} */
+            kind: "mission" | "craft";
+            /** Format: int32 */
+            target_id: number;
+            /** Format: int32 */
+            expected_price: number;
+            request_id: string;
+            /** Format: int32 */
+            item_template_id?: number;
+        };
+        CraftResult: {
+            replayed: boolean;
+            job_id?: string;
+        };
+        CraftProfession: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "crafting" | "gathering" | "mission";
+            /** Format: int32 */
+            price_credits: number;
+            /** Format: int32 */
+            skill: number;
+        };
+        CraftMaterial: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            profession_id: number;
+            quantity: string;
+        };
+        CraftMission: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            profession_id: number;
+            /** Format: int32 */
+            material_id: number;
+            /** Format: int32 */
+            grade: number;
+            /** Format: int32 */
+            min_skill: number;
+            /** Format: int32 */
+            price_credits: number;
+            /** Format: int32 */
+            duration_seconds: number;
+            /** Format: int32 */
+            min_yield: number;
+            /** Format: int32 */
+            max_yield: number;
+        };
+        CraftIngredient: {
+            /** Format: int32 */
+            material_id: number;
+            /** Format: int32 */
+            quantity: number;
+        };
+        CraftRecipe: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            profession_id: number;
+            /** @enum {string} */
+            source: "trainer" | "discovery";
+            /** Format: int32 */
+            min_skill: number;
+            /** Format: int32 */
+            price_credits: number;
+            /** Format: int32 */
+            duration_seconds: number;
+            learned: boolean;
+            ingredients: components["schemas"]["CraftIngredient"][];
+            outputs: components["schemas"]["ItemTemplate"][];
+        };
+        CraftJob: {
+            id: string;
+            name: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finishes_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            reward: string;
+            /** Format: int32 */
+            quantity: number;
+            discovery: string;
+        };
+        CraftView: {
+            /** Format: int32 */
+            character_id: number;
+            credits: string;
+            /** Format: date-time */
+            server_time: string;
+            in_battle: boolean;
+            professions: components["schemas"]["CraftProfession"][];
+            materials: components["schemas"]["CraftMaterial"][];
+            missions: components["schemas"]["CraftMission"][];
+            recipes: components["schemas"]["CraftRecipe"][];
+            active?: components["schemas"]["CraftJob"];
+            recent: components["schemas"]["CraftJob"][];
+            next_before?: string;
+        };
         ItemStats: {
             /** Format: int32 */
             mastery: number;
@@ -1649,7 +1909,7 @@ export interface components {
         ErrorResponse: {
             error: string;
             /** @enum {string} */
-            code: "invalid_json" | "invalid_request" | "unsupported_media_type" | "request_too_large" | "method_not_allowed" | "route_not_found" | "origin_forbidden" | "rate_limited" | "internal_error" | "unauthenticated" | "validation_failed" | "invalid_credentials" | "email_unverified" | "account_conflict" | "account_changed" | "email_already_verified" | "verification_token_invalid" | "password_reset_unavailable" | "password_reset_token_invalid" | "character_not_found" | "character_name_taken" | "character_class_mismatch" | "not_ready" | "account_banned" | "forbidden" | "social_not_found" | "chat_banned" | "character_required" | "character_changed" | "character_in_battle" | "npc_unavailable" | "combat_conflict" | "battle_not_found" | "battle_finished" | "character_defeated" | "ability_unavailable" | "ability_cooldown" | "global_cooldown" | "insufficient_energy" | "insufficient_funds" | "merchant_unavailable" | "offer_unavailable" | "price_changed" | "purchase_conflict" | "sale_item_unavailable" | "sale_item_equipped" | "sale_conflict" | "item_not_found" | "equipment_changed" | "equipment_incompatible" | "equipment_level_required" | "equipment_overflow" | "position_changed" | "world_access_denied" | "planet_changed" | "location_not_found" | "locations_unavailable" | "planet_not_found" | "ban_active" | "forum_not_found" | "forum_banned" | "forum_closed" | "forum_conflict";
+            code: "invalid_json" | "invalid_request" | "unsupported_media_type" | "request_too_large" | "method_not_allowed" | "route_not_found" | "origin_forbidden" | "rate_limited" | "internal_error" | "unauthenticated" | "validation_failed" | "invalid_credentials" | "email_unverified" | "account_conflict" | "account_changed" | "email_already_verified" | "verification_token_invalid" | "password_reset_unavailable" | "password_reset_token_invalid" | "character_not_found" | "character_name_taken" | "character_class_mismatch" | "not_ready" | "account_banned" | "forbidden" | "social_not_found" | "chat_banned" | "character_required" | "character_changed" | "character_in_battle" | "npc_unavailable" | "combat_conflict" | "battle_not_found" | "battle_finished" | "character_defeated" | "ability_unavailable" | "ability_cooldown" | "global_cooldown" | "outpost_unavailable" | "outpost_cooldown" | "crafting_busy" | "crafting_slots_full" | "crafting_materials" | "crafting_changed" | "crafting_unavailable" | "insufficient_energy" | "insufficient_funds" | "merchant_unavailable" | "offer_unavailable" | "price_changed" | "purchase_conflict" | "sale_item_unavailable" | "sale_item_equipped" | "sale_conflict" | "item_not_found" | "equipment_changed" | "equipment_incompatible" | "equipment_level_required" | "equipment_overflow" | "position_changed" | "world_access_denied" | "planet_changed" | "location_not_found" | "locations_unavailable" | "planet_not_found" | "ban_active" | "forum_not_found" | "forum_banned" | "forum_closed" | "forum_conflict";
             fields?: {
                 [key: string]: string[];
             };
@@ -1712,12 +1972,13 @@ export interface components {
             description: string | null;
             icon: string | null;
         };
-        WorldFaction: {
+        WorldFaction: components["schemas"]["WorldFactionIdentity"] | (never | null);
+        WorldFactionIdentity: {
             /** Format: int32 */
             id: number;
             code: string;
             name: string;
-        } | null;
+        };
         Planet: {
             /** Format: int32 */
             id: number;
@@ -1742,7 +2003,7 @@ export interface components {
             /** Format: int32 */
             location_id: number;
             /** @enum {string} */
-            status: "active" | "retreated" | "defeated" | "won" | "expired";
+            status: "active" | "retreated" | "defeated" | "won" | "expired" | "surrendered" | "operation_ended";
             npc: components["schemas"]["BattleOpponent"];
             /** Format: date-time */
             created_at: string;
@@ -1760,7 +2021,7 @@ export interface components {
             /** Format: int32 */
             location_id: number;
             /** @enum {string} */
-            status: "active" | "retreated" | "defeated" | "won" | "expired";
+            status: "active" | "retreated" | "defeated" | "won" | "expired" | "surrendered" | "operation_ended";
             npc: components["schemas"]["BattleOpponent"];
             /** Format: date-time */
             created_at: string;
@@ -1774,6 +2035,8 @@ export interface components {
             location_id: number;
             /** Format: int32 */
             npc_spawn_id: number;
+            /** @description Echo the NPC outpost_assault_key for a guard; omitted for ordinary opponents. */
+            outpost_assault_key?: string;
             request_key: components["schemas"]["BattleRequestKey"];
         };
         BattleUseRequest: {
@@ -1828,7 +2091,7 @@ export interface components {
             /** Format: int32 */
             sequence: number;
             /** @enum {string} */
-            kind: "started" | "npc_ability" | "player_ability" | "won" | "retreated" | "defeated" | "expired";
+            kind: "started" | "npc_ability" | "player_ability" | "won" | "retreated" | "defeated" | "expired" | "surrendered" | "operation_ended";
             /** @enum {string} */
             actor: "player" | "npc" | "system";
             ability_code: string;
@@ -1968,6 +2231,8 @@ export interface components {
             level: number;
             /** @enum {string} */
             rank: "normal" | "strong" | "elite";
+            /** @description Current guard assault round. Echo when starting combat to reject stale guard encounters. */
+            outpost_assault_key?: string;
             /** @description Current first-victory reward and account status, present only for placements that grant an achievement. */
             victory_achievement?: components["schemas"]["NPCVictoryAchievement"];
         };
@@ -1998,17 +2263,109 @@ export interface components {
             planet_id: number;
             can_travel: boolean;
             /** @enum {string} */
-            reason: "available" | "invasion_required" | "raid_required" | "locations_unavailable";
+            reason: "available" | "major_order" | "invasion" | "invasion_required" | "raid_required" | "locations_unavailable";
+        };
+        WorldMajorOrder: {
+            code: string;
+            title: string;
+            /** Format: int32 */
+            planet_id: number;
+            planet_name: string;
+            /** Format: int32 */
+            location_id: number;
+            location_name: string;
+            required_victories: number;
+            victories: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            status: "active" | "completed" | "expired";
+        };
+        WorldInvasion: {
+            code: string;
+            title: string;
+            /** Format: int32 */
+            planet_id: number;
+            planet_name: string;
+            /** Format: int32 */
+            location_id: number;
+            location_name: string;
+            attacker: components["schemas"]["WorldFactionIdentity"];
+            defender: components["schemas"]["WorldFactionIdentity"];
+            /** @enum {string} */
+            role: "attacker" | "defender";
+            /** @description Enemy NPC for this character's side */
+            target_name: string;
+            /** @description Shared combined combat and outpost progress toward capture by the attacker, capped at required_progress */
+            progress: number;
+            required_progress: number;
+            /** @description Net combat progress from attacker victories minus defender victories, floored at zero */
+            combat_progress: number;
+            /** @description Current attacker outpost contribution, at most one third of required_progress. Difficulty weights are 1 for easy, 2 for normal, and 3 for hard. Control changes immediately add or remove only this contribution. */
+            outpost_progress: number;
+            /** @description Number of outposts currently controlled by the attacker */
+            outposts_held: number;
+            /** @description Total outposts on the target planet */
+            outposts_total: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            status: "active" | "captured" | "repelled";
         };
         WorldNavigation: {
             position: components["schemas"]["WorldPosition"];
             destinations: components["schemas"]["WorldDestination"][];
             return_required: boolean;
+            major_order?: components["schemas"]["WorldMajorOrder"];
+            invasion?: components["schemas"]["WorldInvasion"];
         };
         WorldLocations: {
             position: components["schemas"]["WorldPosition"];
             locations: components["schemas"]["WorldLocation"][];
             return_required: boolean;
+        };
+        Outpost: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            location_id: number;
+            name: string;
+            /** @enum {string} */
+            difficulty: "easy" | "medium" | "hard";
+            owner: components["schemas"]["WorldFaction"];
+            hp: number;
+            max_hp: number;
+            guards_left: number;
+            guard_count: number;
+            capture_experience: number;
+            capture_credits: number;
+            can_attack: boolean;
+            assault_key: string;
+        };
+        OutpostCatalog: {
+            /** Format: int32 */
+            planet_id: number;
+            outposts: components["schemas"]["Outpost"][];
+        };
+        OutpostStrikeRequest: {
+            /** Format: int32 */
+            character_id: number;
+            /** Format: int32 */
+            outpost_id: number;
+            assault_key: string;
+            request_key: components["schemas"]["BattleRequestKey"];
+        };
+        OutpostStrikeResult: {
+            damage: number;
+            return_damage: number;
+            hp: number;
+            captured: boolean;
+            replayed: boolean;
+            character: components["schemas"]["Character"];
         };
         WorldMoveRequest: {
             /** Format: int32 */
@@ -2613,6 +2970,139 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    craftingOverview: {
+        parameters: {
+            query: {
+                character_id: number;
+                /** @description Exclusive job ID from the previous page of completed work. */
+                before?: string;
+            };
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Professions, work and personal materials */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CraftView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    craftingTrain: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CraftTrainInput"];
+            };
+        };
+        responses: {
+            /** @description Learn a profession or a basic recipe */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CraftResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["RequestTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    craftingStart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CraftStartInput"];
+            };
+        };
+        responses: {
+            /** @description Start a resource mission or manufacture one item */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CraftResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["RequestTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     characterEquipment: {
         parameters: {
             query: {
@@ -4058,6 +4548,95 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             405: components["responses"]["MethodNotAllowed"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    worldOutposts: {
+        parameters: {
+            query: {
+                character_id: number;
+                planet_id: number;
+            };
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outpost control and current assault rounds */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutpostCatalog"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    worldOutpostStrike: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional precondition matching the account last displayed by the client.
+                 *     Authentication still uses the session cookie. A different authenticated
+                 *     account returns 409/account_changed before performing the operation or
+                 *     clearing a cookie. Missing/expired sessions retain normal 401 or idempotent
+                 *     logout behavior. The first-party UI supplies this header on account-scoped
+                 *     requests and reads /me without it to discover the current account.
+                 */
+                "X-Account-ID"?: components["parameters"]["ExpectedAccount"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutpostStrikeRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted strike or original receipt on replay, with current character resources */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutpostStrikeResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["RequestTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };

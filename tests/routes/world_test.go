@@ -2,6 +2,8 @@ package routes_test
 
 import (
 	"context"
+	"time"
+
 	"gotest/internal/character"
 	"gotest/internal/world"
 )
@@ -12,7 +14,21 @@ type worldStub struct {
 }
 
 func (s *worldStub) Navigation(_ context.Context, _ character.Actor, id int) (*world.Navigation, error) {
-	return &world.Navigation{Position: s.position(id), Destinations: []world.Destination{{PlanetID: 1, CanTravel: true, Reason: "available"}, {PlanetID: 2, Reason: "invasion_required"}}, ReturnRequired: false}, s.err
+	nav := &world.Navigation{Position: s.position(id), Destinations: []world.Destination{{PlanetID: 1, CanTravel: true, Reason: "available"}, {PlanetID: 2, Reason: "invasion_required"}}}
+	if !s.empty {
+		start := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+		nav.MajorOrder = &world.MajorOrder{Code: "test_order", Title: "Приказ Республики", PlanetID: 2, PlanetName: "Татуин",
+			LocationID: 11, LocationName: "Посадочная площадка", RequiredVictories: 12, Victories: 2,
+			StartsAt: start, EndsAt: start.Add(7 * 24 * time.Hour), Status: "active"}
+		nav.Destinations[1] = world.Destination{PlanetID: 2, CanTravel: true, Reason: "major_order"}
+		nav.Invasion = &world.Invasion{Code: "republic_manaan_counteroffensive", Title: "Возвращение Манаана", PlanetID: 4, PlanetName: "Манаан",
+			LocationID: 18, LocationName: "Внешняя посадочная платформа", Attacker: *nav.Position.Planet.CoreFaction,
+			Defender: world.Faction{ID: 104, Code: "sith_empire", Name: "Империя"}, Role: "attacker",
+			TargetName: "Боец имперского гарнизона", Progress: 1, RequiredProgress: 12,
+			StartsAt: start, EndsAt: start.Add(7 * 24 * time.Hour), Status: "active"}
+		nav.Destinations = append(nav.Destinations, world.Destination{PlanetID: 4, CanTravel: true, Reason: "invasion"})
+	}
+	return nav, s.err
 }
 func (s *worldStub) position(id int) world.Position {
 	f := &world.Faction{ID: 103, Code: "galactic_republic", Name: "Республика"}

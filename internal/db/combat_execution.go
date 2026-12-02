@@ -130,6 +130,9 @@ func (r *CombatRepository) saveExecution(ctx context.Context, tx pgx.Tx, before 
 	if len(events) == 0 {
 		return nil
 	}
+	if err := recordOutpostGuardDamage(ctx, tx, &f.Battle, events); err != nil {
+		return err
+	}
 	if f.Battle.Status == combat.Won && before.Battle.Status == combat.Active {
 		won, err := r.awardVictory(ctx, tx, f)
 		if err != nil {

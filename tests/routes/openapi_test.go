@@ -24,6 +24,7 @@ import (
 	"gotest/internal/auth"
 	"gotest/internal/character"
 	"gotest/internal/combat"
+	"gotest/internal/crafting"
 	"gotest/internal/equipment"
 	"gotest/internal/forum"
 	"gotest/internal/handlers"
@@ -31,6 +32,7 @@ import (
 	"gotest/internal/merchant"
 	"gotest/internal/middleware"
 	"gotest/internal/npc"
+	"gotest/internal/outpost"
 	"gotest/internal/presence"
 	"gotest/internal/realtime"
 	"gotest/internal/routes"
@@ -167,6 +169,8 @@ func contractServer(t *testing.T, tc contractCase) *httptest.Server {
 		Forum:        handlers.NewForumHandler(forum.NewService(&forumStub{filled: tc.filled})),
 		Presence:     handlers.NewPresenceHandler(presence.NewService(&presenceStub{filled: tc.filled, err: tc.characterErr})),
 		World:        handlers.NewWorldHandler(world.NewService(&worldStub{empty: tc.empty, err: tc.characterErr})),
+		Outposts:     handlers.NewOutpostHandler(&outpostStub{empty: tc.empty, err: tc.characterErr}),
+		Crafting:     handlers.NewCraftingHandler(&craftingStub{err: tc.characterErr}),
 		NPC:          handlers.NewNPCHandler(npc.NewService(&npcStub{empty: tc.empty, err: tc.characterErr})),
 		Wallet:       handlers.NewWalletHandler(wallet.NewService(&walletStub{empty: tc.empty, err: tc.characterErr})),
 		Merchant:     handlers.NewMerchantHandler(merchant.NewService(&merchantStub{empty: tc.empty, err: tc.characterErr})),
@@ -290,6 +294,10 @@ func TestOpenAPIOperations(t *testing.T) {
 		{name: "forgot password", method: "POST", path: "/api/auth/forgot-password", body: `{"email":"p@example.test"}`, status: 200},
 		{name: "reset password", method: "POST", path: "/api/auth/reset-password", body: `{"token":"` + token + `","password":"password"}`, status: 200},
 		{name: "empty roster", method: "GET", path: "/api/characters", empty: true, status: 200},
+		{name: "crafting workshop", method: "GET", path: "/api/crafting?character_id=10", status: 200},
+		{name: "older crafting history", method: "GET", path: "/api/crafting?character_id=10&before=11", status: 200},
+		{name: "crafting trainer", method: "POST", path: "/api/crafting/train", body: `{"character_id":10,"kind":"profession","target_id":1,"expected_price":5,"request_id":"train-1"}`, status: 200},
+		{name: "crafting mission", method: "POST", path: "/api/crafting/start", body: `{"character_id":10,"kind":"mission","target_id":1,"expected_price":5,"request_id":"mission-1"}`, status: 200},
 		{name: "presence count only", method: "GET", path: "/api/presence", status: 200},
 		{name: "presence statuses", method: "GET", path: "/api/presence?character_ids=10,11,10", filled: true, status: 200},
 		{name: "online directory empty", method: "GET", path: "/api/presence/online", status: 200},
@@ -302,8 +310,13 @@ func TestOpenAPIOperations(t *testing.T) {
 		{name: "world core neutral and captured planets", method: "GET", path: "/api/world/planets", status: 200},
 		{name: "world empty catalog", method: "GET", path: "/api/world/planets", empty: true, status: 200},
 		{name: "world navigation", method: "GET", path: "/api/world/navigation?character_id=10", status: 200},
+		{name: "world navigation without an order", method: "GET", path: "/api/world/navigation?character_id=10", empty: true, status: 200},
 		{name: "world travel", method: "POST", path: "/api/world/travel", body: `{"character_id":10,"planet_id":1,"from_location_id":7}`, status: 200},
 		{name: "world locations", method: "GET", path: "/api/world/locations?character_id=10&planet_id=1", status: 200},
+		{name: "world outposts neutral and owned", method: "GET", path: "/api/world/outposts?character_id=10&planet_id=1", status: 200},
+		{name: "world outposts empty", method: "GET", path: "/api/world/outposts?character_id=10&planet_id=1", empty: true, status: 200},
+		{name: "strike captured outpost", method: "POST", path: "/api/world/outposts/strike", body: `{"character_id":10,"outpost_id":5,"assault_key":"order:1/1","request_key":"strike:1"}`, status: 200},
+		{name: "strike receipt replay", method: "POST", path: "/api/world/outposts/strike", body: `{"character_id":10,"outpost_id":5,"assault_key":"order:1/1","request_key":"strike:1"}`, empty: true, status: 200},
 		{name: "NPC instances", method: "GET", path: "/api/npcs?character_id=10&location_id=7", status: 200},
 		{name: "learned abilities", method: "GET", path: "/api/abilities?character_id=10", status: 200},
 		{name: "abilities on cooldown", method: "GET", path: "/api/abilities?character_id=10", filled: true, status: 200},
@@ -445,6 +458,13 @@ func TestOpenAPIErrorResponses(t *testing.T) {
 	failure := errors.New("internal detail")
 	cases := []contractCase{
 		{name: "register conflict", method: "POST", path: "/api/auth/register", body: registration, authErr: auth.ErrConflict, status: 409},
+		{name: "invalid crafting cursor", method: "GET", path: "/api/crafting?character_id=10&before=zero", invalidRequest: true, status: 400},
+		{name: "crafting character missing", method: "GET", path: "/api/crafting", invalidRequest: true, status: 400},
+		{name: "malformed craft training", method: "POST", path: "/api/crafting/train", body: "{", invalidRequest: true, status: 400},
+		{name: "crafting slots full", method: "POST", path: "/api/crafting/train", body: `{"character_id":10,"kind":"profession","target_id":1,"expected_price":5,"request_id":"trainer"}`, characterErr: crafting.ErrSlots, status: 409},
+		{name: "crafting materials insufficient", method: "POST", path: "/api/crafting/start", body: `{"character_id":10,"kind":"craft","target_id":1,"item_template_id":5,"expected_price":0,"request_id":"make"}`, characterErr: crafting.ErrMaterials, status: 409},
+		{name: "noncanonical crafting cursor", method: "GET", path: "/api/crafting?character_id=10&before=01", invalidRequest: true, status: 400},
+		{name: "missing confirmed craft price", method: "POST", path: "/api/crafting/start", body: `{"character_id":10,"kind":"craft","target_id":1,"item_template_id":5,"request_id":"make"}`, invalidRequest: true, status: 400},
 		{name: "presence unauthenticated", method: "GET", path: "/api/presence", noCookie: true, invalidRequest: true, status: 401},
 		{name: "world unauthenticated", method: "GET", path: "/api/world/planets", noCookie: true, invalidRequest: true, status: 401},
 		{name: "world wrong account", method: "GET", path: "/api/world/planets", headers: http.Header{"X-Account-ID": {"2"}}, status: 409},
@@ -462,6 +482,9 @@ func TestOpenAPIErrorResponses(t *testing.T) {
 		{name: "local move during battle", method: "POST", path: "/api/world/move", body: `{"character_id":10,"location_id":8,"from_location_id":7}`, characterErr: combat.ErrInBattle, status: 409},
 		{name: "world travel missing planet", method: "POST", path: "/api/world/travel", body: `{"character_id":10,"planet_id":1,"from_location_id":7}`, characterErr: world.ErrNotFound, status: 404},
 		{name: "locations missing planet", method: "GET", path: "/api/world/locations?character_id=10", invalidRequest: true, status: 400},
+		{name: "outposts missing planet", method: "GET", path: "/api/world/outposts?character_id=10", invalidRequest: true, status: 400},
+		{name: "outposts stale round", method: "POST", path: "/api/world/outposts/strike", body: `{"character_id":10,"outpost_id":5,"assault_key":"order:1/1","request_key":"strike:1"}`, characterErr: outpost.ErrUnavailable, status: 409},
+		{name: "outposts cooldown", method: "POST", path: "/api/world/outposts/strike", body: `{"character_id":10,"outpost_id":5,"assault_key":"order:1/1","request_key":"strike:1"}`, characterErr: outpost.ErrCooldown, status: 409},
 		{name: "NPC missing location", method: "GET", path: "/api/npcs?character_id=10", invalidRequest: true, status: 400},
 		{name: "abilities missing character", method: "GET", path: "/api/abilities", invalidRequest: true, status: 400},
 		{name: "abilities invalid character", method: "GET", path: "/api/abilities?character_id=0", invalidRequest: true, status: 400},

@@ -19,6 +19,7 @@ type VictoryAchievement struct {
 }
 
 type Instance struct {
+	OutpostAssaultKey  string              `json:"outpost_assault_key,omitempty"`
 	ID                 int                 `json:"id"`
 	NPCTemplateID      int                 `json:"npc_template_id"`
 	Name               string              `json:"name"`

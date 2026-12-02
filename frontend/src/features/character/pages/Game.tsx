@@ -27,6 +27,7 @@ export default function Game() {
       <h2 id="equipment-heading">Снаряжение</h2>
       <Link to="/merchant"><img className="icon" src="/images/icons/market.png" alt="" width={25} height={25} />Торговец</Link>
       <Link to="/inventory"><img className="icon" src="/images/icons/inventory.png" alt="" width={25} height={25} />Инвентарь</Link>
+      <Link to="/crafting"><img className="icon" src="/images/items/craft_relay_prototype.png" alt="" width={25} height={25} />Ремесло</Link>
     </nav>
   </GameLayout>
 }

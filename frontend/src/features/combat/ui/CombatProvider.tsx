@@ -13,7 +13,7 @@ export default function CombatProvider({ accountId, characterId, children }: { a
     current: signal => currentBattle(accountId, characterId, signal),
     detail: (id, after, signal) => battleDetail(accountId, id, characterId, after, signal),
     abilities: signal => characterAbilities(accountId, characterId, signal),
-    begin: (locationId, npcId, key, signal) => startBattle(accountId, { character_id: characterId, location_id: locationId, npc_spawn_id: npcId, request_key: key }, signal),
+    begin: (locationId, npcId, key, signal, assaultKey) => startBattle(accountId, { character_id: characterId, location_id: locationId, npc_spawn_id: npcId, request_key: key, ...(assaultKey ? { outpost_assault_key: assaultKey } : {}) }, signal),
     use: (id, abilityId, key, signal) => useBattleAbility(accountId, { character_id: characterId, battle_id: id, ability_id: abilityId, request_key: key }, signal),
     retreat: (id, signal) => retreatBattle(accountId, id, characterId, signal),
   }, {

@@ -2,6 +2,14 @@ import type { BattleEvent } from './types'
 import { formatAmount } from '../../wallet/format.ts'
 import { attackTypeLabels } from '../../../entities/character/attackType.ts'
 
+export const battleOutcomeTitles = { active: 'Бой идёт', won: 'Победа', retreated: 'Вы отступили', defeated: 'Поражение', expired: 'Время боя истекло', surrendered: 'Гарнизон капитулировал', operation_ended: 'Операция завершена' }
+
+export function outpostBattleDescription(status: keyof typeof battleOutcomeTitles) {
+  if (status === 'surrendered') return 'Форпост захвачен. Участники, которые нанесли урон форпосту или его стражам, получают награду за штурм.'
+  if (status === 'operation_ended') return 'Кампания закончилась. Гарнизон покинул бой. Этот форпост не был захвачен в штурме.'
+  return null
+}
+
 export function achievementText(achievement: NonNullable<BattleEvent['achievement']>) {
   return `Получено достижение «${achievement.name}». Монеты картеля +${formatAmount(achievement.cartel_coins)}.`
 }
@@ -27,5 +35,7 @@ export function eventText(event: BattleEvent, name: string) {
     case 'retreated': return 'Вы отступили. Противник восстановил здоровье.'
     case 'defeated': return 'Поражение. Здоровье продолжает восстанавливаться.'
     case 'expired': return 'Время боя истекло. Противник снова доступен.'
+    case 'surrendered': return 'Гарнизон капитулировал.'
+    case 'operation_ended': return 'Операция завершена. Гарнизон покинул бой.'
   }
 }

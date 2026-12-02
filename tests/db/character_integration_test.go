@@ -86,7 +86,8 @@ func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 	beforeAbilityRanks := before != "" && before <= abilityRanksMigration
 	beforePlacementAttack := before != "" && before <= placementAttackMigration
 	beforeAchievements := before != "" && before <= pveAchievementsMigration
-	if beforeAchievements || throughSeed != "" {
+	beforeCrafting := before != "" && before <= "20261129000200_crafting"
+	if beforeCrafting || throughSeed != "" {
 		// Historical tests need the matching schema/content snapshot. Keep
 		// production seeding strict; limit only this fixture's input files.
 		legacyDir := t.TempDir()
@@ -124,6 +125,9 @@ func testSeedDirectory(t testing.TB, before, throughSeed string) string {
 				continue
 			}
 			if beforeAchievements && name >= "62_" {
+				continue
+			}
+			if beforeCrafting && name >= "63_" {
 				continue
 			}
 			if throughSeed != "" && name > throughSeed {

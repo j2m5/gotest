@@ -17,29 +17,68 @@ export function useWorldNavigation(accountId: number, characterId: number) {
   const [attempt, setAttempt] = useState(0)
   const [target, setTarget] = useState<number | null>(null)
   const mutation = useRef<AbortController | null>(null)
+  const reading = useRef<AbortController | null>(null)
   const reload = useCallback(() => {
     if (!current() || mutation.current) return
-    setData(null); setError(''); setAttempt(value => value + 1)
+    setError(''); setAttempt(value => value + 1)
   }, [current])
   useEffect(() => {
+    if (mutation.current) return
     const controller = new AbortController()
+    reading.current = controller
     readWorld(accountId, characterId, controller.signal)
       .then(value => { if (!controller.signal.aborted && current()) setData(value) })
-      .catch(cause => { if (!controller.signal.aborted) report(cause, setError) })
-    return () => controller.abort()
+      .catch(cause => {
+        if (controller.signal.aborted) return
+        if (current()) setData(null)
+        report(cause, setError)
+      })
+    return () => {
+      controller.abort()
+      if (reading.current === controller) reading.current = null
+    }
   }, [accountId, characterId, attempt, current, report])
   useEffect(() => () => { mutation.current?.abort(); mutation.current = null }, [])
   useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined
     const refresh = () => { if (document.visibilityState === 'visible') reload() }
+    const visibility = () => {
+      clearInterval(timer)
+      if (document.visibilityState !== 'visible') return
+      refresh()
+      timer = setInterval(refresh, 30_000)
+    }
+    if (document.visibilityState === 'visible') timer = setInterval(refresh, 30_000)
     window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
+    document.addEventListener('visibilitychange', visibility)
+    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', visibility) }
   }, [reload])
+  const order = data?.navigation.major_order
+  const invasion = data?.navigation.invasion
+  const orderDeadline = order?.status === 'active' ? order.ends_at : undefined
+  const invasionDeadline = invasion?.status === 'active' ? invasion.ends_at : undefined
+  useEffect(() => {
+    const deadlines = [orderDeadline, invasionDeadline]
+      .flatMap(deadline => deadline ? [Date.parse(deadline) - Date.now()] : [])
+      .filter(remaining => Number.isFinite(remaining) && remaining >= 0)
+    if (!deadlines.length) return
+    const remaining = Math.min(...deadlines)
+    // Read the server outcome once at expiry. A hidden tab refreshes on return;
+    // neither the clock nor the client awards progress or closes an operation.
+    const timer = setTimeout(() => {
+      if (document.visibilityState === 'visible') reload()
+    }, Math.min(remaining + 250, 2_147_483_647))
+    return () => clearTimeout(timer)
+  }, [orderDeadline, invasionDeadline, reload])
 
   const travel = async (planetId: number) => {
     if (!data || mutation.current || !current()) return
     const controller = new AbortController()
     mutation.current = controller
+    // A focus/poll read may still describe the departure position. Invalidate
+    // it before the mutation; the successful flight reads its own fresh world.
+    reading.current?.abort()
+    reading.current = null
     setTarget(planetId); setActionError(''); setNotice('')
     const valid = () => !controller.signal.aborted && mutation.current === controller && current()
     try {

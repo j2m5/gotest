@@ -33,6 +33,101 @@ tags:
   - name: Forum
   - name: Health
 paths:
+  /api/crafting:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    get:
+      operationId: craftingOverview
+      tags: [Crafting]
+      summary: Professions, work and personal materials
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: character_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1 }
+        - name: before
+          in: query
+          description: Exclusive job ID from the previous page of completed work.
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+      responses:
+        '200':
+          description: Professions, work and personal materials
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraftView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/crafting/train:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    post:
+      operationId: craftingTrain
+      tags: [Crafting]
+      summary: Learn a profession or a basic recipe
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CraftTrainInput' }
+      responses:
+        '200':
+          description: Learn a profession or a basic recipe
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraftResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/crafting/start:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    post:
+      operationId: craftingStart
+      tags: [Crafting]
+      summary: Start a resource mission or manufacture one item
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CraftStartInput' }
+      responses:
+        '200':
+          description: Start a resource mission or manufacture one item
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CraftResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/equipment:
     parameters:
       - $ref: '#/components/parameters/ExpectedAccount'
@@ -1059,7 +1154,7 @@ paths:
       operationId: worldNavigation
       tags: [World]
       summary: Read the selected character's location and travel permissions
-      description: Reads never move the character. return_required means the next travel action returns to the faction capital.
+      description: Includes the latest started major order and invasion for the character's faction when present. Major orders can open travel to neutral targets. An active invasion grants the attacking faction access to its occupied target. Reading preserves the current position. When return_required is true, the next move or travel action outside combat returns the character to the faction capital.
       security:
         - sessionCookie: []
       parameters:
@@ -1153,6 +1248,75 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/world/outposts:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    get:
+      operationId: worldOutposts
+      tags: [World]
+      summary: Read outposts on the current planet
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: character_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
+        - name: planet_id
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
+      responses:
+        '200':
+          description: Outpost control and current assault rounds
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OutpostCatalog' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/world/outposts/strike:
+    parameters:
+      - $ref: '#/components/parameters/ExpectedAccount'
+    post:
+      operationId: worldOutpostStrike
+      tags: [World]
+      summary: Strike a hostile outpost in the character's current location
+      description: Costs energy and uses the character global cooldown. Retry an uncertain action with the same request_key and assault_key. A stale assault cannot strike a later round. Capture rewards are delivered automatically to contributors.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OutpostStrikeRequest' }
+      responses:
+        '200':
+          description: Accepted strike or original receipt on replay, with current character resources
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            X-Request-ID: { $ref: '#/components/headers/RequestID' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OutpostStrikeResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/world/move:
@@ -1951,6 +2115,120 @@ components:
       required: true
       schema: { type: string, pattern: '^session_token=' }
   schemas:
+    CraftTrainInput:
+      type: object
+      additionalProperties: false
+      required: [character_id, kind, target_id, expected_price, request_id]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        kind: { type: string, enum: [profession, recipe] }
+        target_id: { type: integer, format: int32, minimum: 1 }
+        expected_price: { type: integer, format: int32, minimum: 1 }
+        request_id: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9][A-Za-z0-9:._/-]{0,127}$' }
+    CraftStartInput:
+      type: object
+      additionalProperties: false
+      required: [character_id, kind, target_id, expected_price, request_id]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        kind: { type: string, enum: [mission, craft] }
+        target_id: { type: integer, format: int32, minimum: 1 }
+        expected_price: { type: integer, format: int32, minimum: 0 }
+        request_id: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9][A-Za-z0-9:._/-]{0,127}$' }
+        item_template_id: { type: integer, format: int32, minimum: 1 }
+    CraftResult:
+      type: object
+      additionalProperties: false
+      required: [replayed]
+      properties:
+        replayed: { type: boolean }
+        job_id: { type: string, pattern: '^[0-9]+$' }
+    CraftProfession:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, kind, price_credits, skill]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [crafting, gathering, mission] }
+        price_credits: { type: integer, format: int32, minimum: 1 }
+        skill: { type: integer, format: int32, minimum: 0 }
+    CraftMaterial:
+      type: object
+      additionalProperties: false
+      required: [id, name, profession_id, quantity]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        name: { type: string }
+        profession_id: { type: integer, format: int32, minimum: 1 }
+        quantity: { type: string, pattern: '^[0-9]+$' }
+    CraftMission:
+      type: object
+      additionalProperties: false
+      required: [id, name, profession_id, material_id, grade, min_skill, price_credits, duration_seconds, min_yield, max_yield]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        name: { type: string }
+        profession_id: { type: integer, format: int32, minimum: 1 }
+        material_id: { type: integer, format: int32, minimum: 1 }
+        grade: { type: integer, format: int32, minimum: 1 }
+        min_skill: { type: integer, format: int32, minimum: 1 }
+        price_credits: { type: integer, format: int32, minimum: 1 }
+        duration_seconds: { type: integer, format: int32, minimum: 1 }
+        min_yield: { type: integer, format: int32, minimum: 1 }
+        max_yield: { type: integer, format: int32, minimum: 1 }
+    CraftIngredient:
+      type: object
+      additionalProperties: false
+      required: [material_id, quantity]
+      properties:
+        material_id: { type: integer, format: int32, minimum: 1 }
+        quantity: { type: integer, format: int32, minimum: 1 }
+    CraftRecipe:
+      type: object
+      additionalProperties: false
+      required: [id, name, profession_id, source, min_skill, price_credits, duration_seconds, learned, ingredients, outputs]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        name: { type: string }
+        profession_id: { type: integer, format: int32, minimum: 1 }
+        source: { type: string, enum: [trainer, discovery] }
+        min_skill: { type: integer, format: int32, minimum: 1 }
+        price_credits: { type: integer, format: int32, minimum: 0 }
+        duration_seconds: { type: integer, format: int32, minimum: 1 }
+        learned: { type: boolean }
+        ingredients: { type: array, items: { $ref: '#/components/schemas/CraftIngredient' } }
+        outputs: { type: array, items: { $ref: '#/components/schemas/ItemTemplate' } }
+    CraftJob:
+      type: object
+      additionalProperties: false
+      required: [id, name, started_at, finishes_at, completed_at, reward, quantity, discovery]
+      properties:
+        id: { type: string, pattern: '^[0-9]+$' }
+        name: { type: string }
+        started_at: { type: string, format: date-time }
+        finishes_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time, nullable: true }
+        reward: { type: string }
+        quantity: { type: integer, format: int32, minimum: 0 }
+        discovery: { type: string }
+    CraftView:
+      type: object
+      additionalProperties: false
+      required: [character_id, credits, server_time, in_battle, professions, materials, missions, recipes, recent]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1 }
+        credits: { type: string, pattern: '^[0-9]+$' }
+        server_time: { type: string, format: date-time }
+        in_battle: { type: boolean }
+        professions: { type: array, items: { $ref: '#/components/schemas/CraftProfession' } }
+        materials: { type: array, items: { $ref: '#/components/schemas/CraftMaterial' } }
+        missions: { type: array, items: { $ref: '#/components/schemas/CraftMission' } }
+        recipes: { type: array, items: { $ref: '#/components/schemas/CraftRecipe' } }
+        active: { $ref: '#/components/schemas/CraftJob' }
+        recent: { type: array, items: { $ref: '#/components/schemas/CraftJob' } }
+        next_before: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
     ItemStats:
       type: object
       additionalProperties: false
@@ -2263,6 +2541,13 @@ components:
             - ability_unavailable
             - ability_cooldown
             - global_cooldown
+            - outpost_unavailable
+            - outpost_cooldown
+            - crafting_busy
+            - crafting_slots_full
+            - crafting_materials
+            - crafting_changed
+            - crafting_unavailable
             - insufficient_energy
             - insufficient_funds
             - merchant_unavailable
@@ -2356,8 +2641,11 @@ components:
         description: { type: string, nullable: true }
         icon: { type: string, nullable: true }
     WorldFaction:
+      anyOf:
+        - { $ref: '#/components/schemas/WorldFactionIdentity' }
+        - { type: object, nullable: true, enum: [null] }
+    WorldFactionIdentity:
       type: object
-      nullable: true
       additionalProperties: false
       required: [id, code, name]
       properties:
@@ -2401,7 +2689,7 @@ components:
           description: Exact positive BIGINT identifier; never a JavaScript number.
         character_id: { type: integer, format: int32, minimum: 1 }
         location_id: { type: integer, format: int32, minimum: 1 }
-        status: { type: string, enum: [active, retreated, defeated, won, expired] }
+        status: { type: string, enum: [active, retreated, defeated, won, expired, surrendered, operation_ended] }
         npc: { $ref: '#/components/schemas/BattleOpponent' }
         created_at: { type: string, format: date-time }
         ended_at: { type: string, format: date-time, nullable: true }
@@ -2424,7 +2712,7 @@ components:
         id: { $ref: '#/components/schemas/BattleID' }
         character_id: { type: integer, format: int32, minimum: 1 }
         location_id: { type: integer, format: int32, minimum: 1 }
-        status: { type: string, enum: [active, retreated, defeated, won, expired] }
+        status: { type: string, enum: [active, retreated, defeated, won, expired, surrendered, operation_ended] }
         npc: { $ref: '#/components/schemas/BattleOpponent' }
         created_at: { type: string, format: date-time }
         ended_at: { type: string, format: date-time, nullable: true }
@@ -2436,6 +2724,11 @@ components:
         character_id: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
         location_id: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
         npc_spawn_id: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
+        outpost_assault_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Echo the NPC outpost_assault_key for a guard; omitted for ordinary opponents.
         request_key: { $ref: '#/components/schemas/BattleRequestKey' }
     BattleUseRequest:
       type: object
@@ -2514,7 +2807,7 @@ components:
       required: [sequence, kind, actor, ability_code, ability_name, damage, healing, character_hp, character_mp, npc_hp, experience, credits, occurred_at]
       properties:
         sequence: { type: integer, format: int32, minimum: 1 }
-        kind: { type: string, enum: [started, npc_ability, player_ability, won, retreated, defeated, expired] }
+        kind: { type: string, enum: [started, npc_ability, player_ability, won, retreated, defeated, expired, surrendered, operation_ended] }
         actor: { type: string, enum: [player, npc, system] }
         ability_code: { type: string }
         ability_name: { type: string }
@@ -2647,6 +2940,11 @@ components:
         kind: { type: string, enum: [humanoid, droid, beast] }
         level: { type: integer, minimum: 1 }
         rank: { type: string, enum: [normal, strong, elite] }
+        outpost_assault_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Current guard assault round. Echo when starting combat to reject stale guard encounters.
         victory_achievement:
           allOf: [{ $ref: '#/components/schemas/NPCVictoryAchievement' }]
           description: Current first-victory reward and account status, present only for placements that grant an achievement.
@@ -2686,7 +2984,47 @@ components:
       properties:
         planet_id: { type: integer, format: int32, minimum: 1 }
         can_travel: { type: boolean }
-        reason: { type: string, enum: [available, invasion_required, raid_required, locations_unavailable] }
+        reason: { type: string, enum: [available, major_order, invasion, invasion_required, raid_required, locations_unavailable] }
+    WorldMajorOrder:
+      type: object
+      additionalProperties: false
+      required: [code, title, planet_id, planet_name, location_id, location_name, required_victories, victories, starts_at, ends_at, status]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 80 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        planet_id: { type: integer, format: int32, minimum: 1 }
+        planet_name: { type: string }
+        location_id: { type: integer, format: int32, minimum: 1 }
+        location_name: { type: string }
+        required_victories: { type: integer, minimum: 1 }
+        victories: { type: integer, minimum: 0 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [active, completed, expired] }
+    WorldInvasion:
+      type: object
+      additionalProperties: false
+      required: [code, title, planet_id, planet_name, location_id, location_name, attacker, defender, role, target_name, progress, required_progress, combat_progress, outpost_progress, outposts_held, outposts_total, starts_at, ends_at, status]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 80 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        planet_id: { type: integer, format: int32, minimum: 1 }
+        planet_name: { type: string }
+        location_id: { type: integer, format: int32, minimum: 1 }
+        location_name: { type: string }
+        attacker: { $ref: '#/components/schemas/WorldFactionIdentity' }
+        defender: { $ref: '#/components/schemas/WorldFactionIdentity' }
+        role: { type: string, enum: [attacker, defender] }
+        target_name: { type: string, description: Enemy NPC for this character's side }
+        progress: { type: number, minimum: 0, description: "Shared combined combat and outpost progress toward capture by the attacker, capped at required_progress" }
+        required_progress: { type: integer, minimum: 1 }
+        combat_progress: { type: integer, minimum: 0, description: "Net combat progress from attacker victories minus defender victories, floored at zero" }
+        outpost_progress: { type: number, minimum: 0, description: "Current attacker outpost contribution, at most one third of required_progress. Difficulty weights are 1 for easy, 2 for normal, and 3 for hard. Control changes immediately add or remove only this contribution." }
+        outposts_held: { type: integer, minimum: 0, description: Number of outposts currently controlled by the attacker }
+        outposts_total: { type: integer, minimum: 0, description: Total outposts on the target planet }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [active, captured, repelled] }
     WorldNavigation:
       type: object
       additionalProperties: false
@@ -2697,6 +3035,8 @@ components:
           type: array
           items: { $ref: '#/components/schemas/WorldDestination' }
         return_required: { type: boolean }
+        major_order: { $ref: '#/components/schemas/WorldMajorOrder' }
+        invasion: { $ref: '#/components/schemas/WorldInvasion' }
     WorldLocations:
       type: object
       additionalProperties: false
@@ -2708,6 +3048,53 @@ components:
           maxItems: 10
           items: { $ref: '#/components/schemas/WorldLocation' }
         return_required: { type: boolean }
+    Outpost:
+      type: object
+      additionalProperties: false
+      required: [id, location_id, name, difficulty, owner, hp, max_hp, guards_left, guard_count, capture_experience, capture_credits, can_attack, assault_key]
+      properties:
+        id: { type: integer, format: int32, minimum: 1 }
+        location_id: { type: integer, format: int32, minimum: 1 }
+        name: { type: string, minLength: 1 }
+        difficulty: { type: string, enum: [easy, medium, hard] }
+        owner: { $ref: '#/components/schemas/WorldFaction' }
+        hp: { type: integer, minimum: 0 }
+        max_hp: { type: integer, minimum: 1 }
+        guards_left: { type: integer, minimum: 0 }
+        guard_count: { type: integer, minimum: 1 }
+        capture_experience: { type: integer, minimum: 0 }
+        capture_credits: { type: integer, minimum: 0 }
+        can_attack: { type: boolean }
+        assault_key: { type: string, maxLength: 128 }
+    OutpostCatalog:
+      type: object
+      additionalProperties: false
+      required: [planet_id, outposts]
+      properties:
+        planet_id: { type: integer, format: int32, minimum: 1 }
+        outposts:
+          type: array
+          items: { $ref: '#/components/schemas/Outpost' }
+    OutpostStrikeRequest:
+      type: object
+      additionalProperties: false
+      required: [character_id, outpost_id, assault_key, request_key]
+      properties:
+        character_id: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
+        outpost_id: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
+        assault_key: { type: string, minLength: 1, maxLength: 128 }
+        request_key: { $ref: '#/components/schemas/BattleRequestKey' }
+    OutpostStrikeResult:
+      type: object
+      additionalProperties: false
+      required: [damage, return_damage, hp, captured, replayed, character]
+      properties:
+        damage: { type: integer, minimum: 0 }
+        return_damage: { type: integer, minimum: 0 }
+        hp: { type: integer, minimum: 0 }
+        captured: { type: boolean }
+        replayed: { type: boolean }
+        character: { $ref: '#/components/schemas/Character' }
     WorldMoveRequest:
       type: object
       additionalProperties: false

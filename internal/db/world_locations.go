@@ -32,7 +32,11 @@ func (r *WorldRepository) Locations(ctx context.Context, actor character.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	result := &world.LocationCatalog{Position: world.Position{CharacterID: expected, Location: *current, Planet: *planet}, Locations: []world.Location{}, ReturnRequired: !world.Access(faction, *planet, true).CanTravel}
+	access, err := worldAccessAt(ctx, tx, faction, *planet, nil)
+	if err != nil {
+		return nil, err
+	}
+	result := &world.LocationCatalog{Position: world.Position{CharacterID: expected, Location: *current, Planet: *planet}, Locations: []world.Location{}, ReturnRequired: !access.CanTravel}
 	rows, err := tx.Query(ctx, `SELECT `+locationColumns+` FROM locations WHERE planet_id=$1 ORDER BY position,id`, planetID)
 	if err != nil {
 		return nil, err

@@ -85,7 +85,7 @@ export class CombatSession {
       }
     }
   }
-  begin = (locationId: number, npcId: number) => this.perform({ kind: 'start', locationId, npcId, key: this.newKey() })
+  begin = (locationId: number, npcId: number, assaultKey?: string) => this.perform({ kind: 'start', locationId, npcId, key: this.newKey(), assaultKey })
   use = (abilityId: number) => {
     if (!this.battleId || this.state.detail?.battle.status !== 'active' || !this.state.loadout || this.state.loading || this.state.error) return Promise.resolve(null)
     return this.perform({ kind: 'use', battleId: this.battleId, abilityId, key: this.newKey() })
@@ -103,7 +103,7 @@ export class CombatSession {
     this.update({ pending: command.kind, unconfirmed: false, actionError: '', loading: true })
     const valid = () => this.current() && generation === this.generation && !controller.signal.aborted && this.write === controller
     try {
-      const result = command.kind === 'start' ? await this.api.begin(command.locationId, command.npcId, command.key, controller.signal)
+      const result = command.kind === 'start' ? await this.api.begin(command.locationId, command.npcId, command.key, controller.signal, command.assaultKey)
         : command.kind === 'use' ? await this.api.use(command.battleId, command.abilityId, command.key, controller.signal)
         : await this.api.retreat(command.battleId, controller.signal)
       if (!valid()) return null

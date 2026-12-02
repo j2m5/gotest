@@ -67,6 +67,10 @@ func (r *CombatRepository) Use(ctx context.Context, actor character.Actor, battl
 	if err != nil {
 		return nil, err
 	}
+	before, err = refreshOutpostExecution(ctx, tx, before)
+	if err != nil {
+		return nil, err
+	}
 	f, events, err := combat.Advance(before, at)
 	if err != nil {
 		return nil, err
@@ -125,6 +129,10 @@ func (r *CombatRepository) Retreat(ctx context.Context, actor character.Actor, b
 		return nil, err
 	}
 	at, err := resourceClock(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	before, err = refreshOutpostExecution(ctx, tx, before)
 	if err != nil {
 		return nil, err
 	}

@@ -94,9 +94,17 @@ func (r *WorldRepository) Navigation(ctx context.Context, a character.Actor, exp
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	result := &world.Navigation{Position: world.Position{CharacterID: expected, Location: *l, Planet: *p}, Destinations: []world.Destination{}, ReturnRequired: !world.Access(faction, *p, true).CanTravel}
+	order, err := worldMajorOrder(ctx, tx, faction)
+	if err != nil {
+		return nil, err
+	}
+	invasion, err := worldInvasionOverview(ctx, tx, faction)
+	if err != nil {
+		return nil, err
+	}
+	result := &world.Navigation{Position: world.Position{CharacterID: expected, Location: *l, Planet: *p}, Destinations: []world.Destination{}, ReturnRequired: !world.AccessWithOperations(faction, *p, true, order, invasion).CanTravel, MajorOrder: order, Invasion: invasion}
 	for _, planet := range catalog.Planets {
-		result.Destinations = append(result.Destinations, world.Access(faction, planet, available[planet.ID]))
+		result.Destinations = append(result.Destinations, world.AccessWithOperations(faction, planet, available[planet.ID], order, invasion))
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
@@ -175,7 +183,15 @@ func (r *WorldRepository) move(ctx context.Context, a character.Actor, in world.
 	if err != nil {
 		return nil, err
 	}
-	returnHome := !world.Access(faction, *source, true).CanTravel
+	order, err := worldMajorOrder(ctx, tx, faction)
+	if err != nil {
+		return nil, err
+	}
+	invasion, err := worldInvasionAt(ctx, tx, faction, nil)
+	if err != nil {
+		return nil, err
+	}
+	returnHome := !world.AccessWithOperations(faction, *source, true, order, invasion).CanTravel
 	targetID := in.PlanetID
 	if returnHome {
 		targetID = homeID
@@ -184,7 +200,7 @@ func (r *WorldRepository) move(ctx context.Context, a character.Actor, in world.
 	if err != nil {
 		return nil, err
 	}
-	if !world.Access(faction, *target, true).CanTravel {
+	if !world.AccessWithOperations(faction, *target, true, order, invasion).CanTravel {
 		return nil, world.ErrAccessDenied
 	}
 	arrival := current
@@ -202,6 +218,36 @@ func (r *WorldRepository) move(ctx context.Context, a character.Actor, in world.
 	// Locks may outlive the session even when no other transaction can log out.
 	if err = authenticateGameActor(ctx, tx, a, false); err != nil {
 		return nil, err
+	}
+	// Arrival content locks may wait beyond an order deadline. Reconcile the
+	// source again after those waits, immediately before changing position.
+	order, err = worldMajorOrder(ctx, tx, faction)
+	if err != nil {
+		return nil, err
+	}
+	invasion, err = worldInvasionAt(ctx, tx, faction, nil)
+	if err != nil {
+		return nil, err
+	}
+	if !returnHome && !world.AccessWithOperations(faction, *source, true, order, invasion).CanTravel {
+		returnHome = true
+		target, err = worldPlanet(ctx, tx, homeID)
+		if err != nil {
+			return nil, err
+		}
+		arrival, err = scanLocation(tx.QueryRow(ctx, `SELECT `+locationColumns+` FROM locations WHERE planet_id=$1 ORDER BY recommended_level,position,id LIMIT 1 FOR SHARE`, homeID))
+		if err != nil {
+			return nil, err
+		}
+		if err = authenticateGameActor(ctx, tx, a, false); err != nil {
+			return nil, err
+		}
+	}
+	if !world.AccessWithOperations(faction, *target, true, order, invasion).CanTravel {
+		return nil, world.ErrAccessDenied
+	}
+	if arrival.ID != current.ID && current.ID != in.FromLocationID {
+		return nil, world.ErrPositionChanged
 	}
 	if arrival.ID != current.ID {
 		if _, err = tx.Exec(ctx, `UPDATE characters SET location_id=$2 WHERE id=$1`, in.CharacterID, arrival.ID); err != nil {

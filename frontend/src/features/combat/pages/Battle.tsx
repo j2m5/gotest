@@ -11,7 +11,7 @@ import { useWallet } from '../../wallet/model/context'
 import { formatAmount } from '../../wallet/format'
 import { worldNavigation } from '../../world/api'
 import { useCombat } from '../model/context'
-import { achievementText } from '../model/eventText'
+import { achievementText, battleOutcomeTitles, outpostBattleDescription } from '../model/eventText'
 import BattleLog from '../ui/BattleLog'
 import CombatFeedback from '../ui/CombatFeedback'
 import '../combat.css'
@@ -76,10 +76,9 @@ function BattleContent({ accountId, characterId, battleId }: { accountId: number
   const blocked = !active ? 'Бой завершён' : snapshot.pending ? 'Подождите…' : snapshot.unconfirmed ? 'Нужно подтверждение' : snapshot.error ? 'Обновите данные' : snapshot.loading ? 'Обновляем умения…' : ''
   const actions = loadout ? projectActions(loadout, Math.max(0, now - receivedAt), blocked) : []
   const reward = snapshot.events.find(event => event.kind === 'won')
-  const outcomes = { active: 'Бой идёт', won: 'Победа', retreated: 'Вы отступили', defeated: 'Поражение', expired: 'Время боя истекло' }
   const ranks = { normal: 'Обычный', strong: 'Сильный', elite: 'Элитный' }
   return <div className="combat-page" data-battle-status={battle.status} data-battle-id={battle.id}>
-    <h1>{active ? 'Бой' : outcomes[battle.status]}</h1>
+    <h1>{active ? 'Бой' : battleOutcomeTitles[battle.status]}</h1>
     <Breadcrumbs items={[{ label: 'К галактике', to: '/galaxy' }, ...(returnPath ? [{ label: 'Локация', to: returnPath }] : []), { label: 'Бой' }]} />
     <section className="combat-opponent" aria-label="Противник">
       <div className="combat-opponent-heading"><h2>{battle.npc.name}</h2><span className="combat-rank">Ур. {battle.npc.level} · {ranks[battle.npc.rank]}</span></div>
@@ -92,7 +91,7 @@ function BattleContent({ accountId, characterId, battleId }: { accountId: number
       {battle.status === 'won' ? <span className="combat-rewards">{reward ? <>Опыт: +{formatAmount(reward.experience)} · Кредиты: +{formatAmount(reward.credits)}{!reward.loot && ' · Предметы не выпали.'}</> : 'Победа. Загружаем награду…'}</span>
         : battle.status === 'defeated' ? 'Вы остались в локации. Здоровье восстанавливается; опыт и кредиты сохранены.'
         : battle.status === 'retreated' ? 'Противник восстановил здоровье. Ваши ресурсы и кулдауны сохраняются.'
-        : 'Встреча завершилась без награды. Противник снова доступен.'}
+        : outpostBattleDescription(battle.status) ?? 'Встреча завершилась без награды. Противник снова доступен.'}
       {battle.status === 'won' && reward?.achievement && <div data-combat-achievement={reward.achievement.code}>
         {achievementText(reward.achievement)}
       </div>}

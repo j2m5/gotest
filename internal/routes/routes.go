@@ -25,9 +25,11 @@ type Options struct {
 	Forum                    *handlers.ForumHandler
 	Presence                 *handlers.PresenceHandler
 	World                    *handlers.WorldHandler
+	Outposts                 *handlers.OutpostHandler
 	NPC                      *handlers.NPCHandler
 	Wallet                   *handlers.WalletHandler
 	Merchant                 *handlers.MerchantHandler
+	Crafting                 *handlers.CraftingHandler
 	Inventory                *handlers.InventoryHandler
 	Equipment                *handlers.EquipmentHandler
 	Abilities                *handlers.AbilityHandler
@@ -81,6 +83,15 @@ func New(h *handlers.Handler, characters *handlers.CharacterHandler, m *middlewa
 	bind("/api/world/travel", "POST", m.Auth(travel), false)
 	bind("/api/world/locations", "GET", m.Auth(locations), false)
 	bind("/api/world/move", "POST", m.Auth(move), false)
+	outposts := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpapi.WriteError(w, http.StatusServiceUnavailable, "not_ready", "Форпосты недоступны", nil)
+	})
+	strike := outposts
+	if options.Outposts != nil {
+		outposts, strike = options.Outposts.List, options.Outposts.Strike
+	}
+	bind("/api/world/outposts", "GET", m.Auth(outposts), false)
+	bind("/api/world/outposts/strike", "POST", m.Auth(strike), false)
 	npcs := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, http.StatusServiceUnavailable, "not_ready", "Список противников недоступен", nil)
 	})
@@ -96,6 +107,16 @@ func New(h *handlers.Handler, characters *handlers.CharacterHandler, m *middlewa
 	}
 	bind("/api/abilities", "GET", m.Auth(abilities), false)
 	registerCombatRoutes(api, options.Combat, m)
+	craftView := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpapi.WriteError(w, http.StatusServiceUnavailable, "not_ready", "Ремесло временно недоступно", nil)
+	})
+	craftTrain, craftStart := craftView, craftView
+	if options.Crafting != nil {
+		craftView, craftTrain, craftStart = options.Crafting.View, options.Crafting.Train, options.Crafting.Start
+	}
+	bind("/api/crafting", "GET", m.Auth(craftView), false)
+	bind("/api/crafting/train", "POST", m.Auth(craftTrain), false)
+	bind("/api/crafting/start", "POST", m.Auth(craftStart), false)
 	registerMerchantRoutes(api, options.Merchant, options.Inventory, m)
 	registerEquipmentRoutes(api, options.Equipment, m)
 	balances := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -13,7 +13,7 @@ export function useLocations(accountId: number, characterId: number, planetId: n
   const mutation = useRef<AbortController | null>(null)
   const reload = useCallback(() => {
     if (!current() || mutation.current) return
-    setData(null); setError(''); setAttempt(value => value + 1)
+    setError(''); setAttempt(value => value + 1)
   }, [current])
   useEffect(() => {
     const controller = new AbortController()

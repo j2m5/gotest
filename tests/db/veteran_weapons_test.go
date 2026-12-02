@@ -133,7 +133,7 @@ func TestVeteranWeaponCatalogAndMixedLoot(t *testing.T) {
 	for _, class := range classes.Classes {
 		catalog := db.NewItemRepository(s.pool)
 		before, err := catalog.CatalogForClass(ctx, class.ID, 14)
-		if err != nil || len(before) != 10 {
+		if err != nil || len(before) != 18 {
 			t.Fatalf("%s level fourteen: %d %v", class.Code, len(before), err)
 		}
 		items, err := catalog.CatalogForClass(ctx, class.ID, 15)

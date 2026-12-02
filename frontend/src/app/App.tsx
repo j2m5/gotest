@@ -25,6 +25,7 @@ import Locations from '../features/world/pages/Locations'
 import Wallet from '../features/wallet/pages/Wallet'
 import Battle from '../features/combat/pages/Battle'
 import Merchant from '../features/merchant/pages/Merchant'
+import Crafting from '../features/crafting/pages/Crafting'
 import Inventory from '../features/inventory/pages/Inventory'
 import Equipment from '../features/equipment/pages/Equipment'
 
@@ -51,6 +52,7 @@ function App() {
         <Route path="/profile" element={<AccountGate><Profile /></AccountGate>} />
         <Route path="/wallet" element={<AccountGate><Wallet /></AccountGate>} />
         <Route path="/merchant" element={<AccountGate><Merchant /></AccountGate>} />
+        <Route path="/crafting" element={<AccountGate><Crafting /></AccountGate>} />
         <Route path="/inventory" element={<AccountGate><Inventory /></AccountGate>} />
         <Route path="/equipment" element={<AccountGate><Equipment /></AccountGate>} />
         <Route path="/battle/:battleId" element={<AccountGate><Battle /></AccountGate>} />

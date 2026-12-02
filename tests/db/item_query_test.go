@@ -36,25 +36,25 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 			case level < 5:
 				want = 1
 			case level < 7:
-				want = 3
+				want = 5
 			case level < 10:
-				want = 4
+				want = 6
 			case level < 15:
-				want = 10
-			case level < 20:
-				want = 14
-			case level < 25:
-				want = 16
-			case level < 30:
 				want = 18
-			case level < 35:
-				want = 20
-			case level < 40:
+			case level < 20:
 				want = 22
-			case level < 45:
+			case level < 25:
 				want = 24
-			default:
+			case level < 30:
 				want = 26
+			case level < 35:
+				want = 28
+			case level < 40:
+				want = 30
+			case level < 45:
+				want = 32
+			default:
+				want = 34
 			}
 			if err != nil || items == nil || len(items) != want {
 				t.Fatalf("class %d level %d: got %d items, want %d: %v", classID, level, len(items), want, err)

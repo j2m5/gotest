@@ -5,6 +5,8 @@
 .item-card__heading p { margin: 3px 0; font-size: .85rem; }
 .item-card__icon { flex-shrink: 0; object-fit: contain; border-radius: 5px; background: #0e131a; }
 .item-card--premium .item-card__heading h2, .item-card--premium .item-card__quality { color: #74cb87; }
+.item-card--prototype .item-card__heading h2, .item-card--prototype .item-card__quality { color: #86b9e8; }
+.item-card--artifact .item-card__heading h2, .item-card--artifact .item-card__quality { color: #c6a5e8; }
 .item-card__description { font-size: .9rem; margin: 10px 0; }
 .item-card__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px 16px; margin: 10px 0 0; font-size: .85rem; }
 .item-card__stats div { display: flex; justify-content: space-between; gap: 8px; }

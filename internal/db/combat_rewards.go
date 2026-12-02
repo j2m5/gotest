@@ -83,6 +83,14 @@ func (r *CombatRepository) awardVictory(ctx context.Context, tx pgx.Tx, f *comba
 			return combat.Event{}, err
 		}
 	}
+	if b.OutpostRoundID == 0 {
+		if err := creditMajorOrderVictory(ctx, tx, b); err != nil {
+			return combat.Event{}, err
+		}
+		if err := creditInvasionVictory(ctx, tx, b); err != nil {
+			return combat.Event{}, err
+		}
+	}
 	return combat.Event{
 		Kind: "won", Actor: "system", OccurredAt: *b.EndedAt, Experience: xp.Change.Granted,
 		Credits: f.Rules.Credits, Loot: loot, Achievement: achievement,

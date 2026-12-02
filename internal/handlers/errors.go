@@ -9,6 +9,7 @@ import (
 	"gotest/internal/auth"
 	"gotest/internal/character"
 	"gotest/internal/combat"
+	"gotest/internal/crafting"
 	"gotest/internal/equipment"
 	"gotest/internal/forum"
 	"gotest/internal/httpapi"
@@ -16,6 +17,7 @@ import (
 	"gotest/internal/merchant"
 	"gotest/internal/npc"
 	"gotest/internal/observability"
+	"gotest/internal/outpost"
 	"gotest/internal/presence"
 	"gotest/internal/social"
 	"gotest/internal/validation"
@@ -29,6 +31,24 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 	var invalid *validation.Error
 	var banned *auth.AccountBannedError
 	switch {
+	case errors.Is(err, crafting.ErrInvalid):
+		httpapi.WriteError(w, 400, httpapi.CodeInvalidRequest, "Проверьте параметры ремесла", nil)
+	case errors.Is(err, crafting.ErrBusy):
+		httpapi.WriteError(w, 409, "crafting_busy", "Персонаж занят ремеслом. Дождитесь окончания работы", nil)
+	case errors.Is(err, crafting.ErrSlots):
+		httpapi.WriteError(w, 409, "crafting_slots_full", "Слоты для профессий этого типа уже заняты", nil)
+	case errors.Is(err, crafting.ErrMaterials):
+		httpapi.WriteError(w, 409, "crafting_materials", "Для изготовления не хватает материалов", nil)
+	case errors.Is(err, crafting.ErrChanged):
+		httpapi.WriteError(w, 409, "crafting_changed", "Условия ремесла изменились. Обновите страницу", nil)
+	case errors.Is(err, crafting.ErrUnavailable):
+		httpapi.WriteError(w, 409, "crafting_unavailable", "Профессия, миссия или рецепт недоступны для этого действия", nil)
+	case errors.Is(err, outpost.ErrInvalidInput):
+		httpapi.WriteError(w, 400, httpapi.CodeInvalidRequest, "Проверьте параметры штурма форпоста", nil)
+	case errors.Is(err, outpost.ErrUnavailable):
+		httpapi.WriteError(w, 409, "outpost_unavailable", "Штурм форпоста изменился или недоступен. Обновите данные", nil)
+	case errors.Is(err, outpost.ErrCooldown):
+		httpapi.WriteError(w, 409, "outpost_cooldown", "Дождитесь восстановления перед следующим ударом", nil)
 	case errors.Is(err, equipment.ErrInvalidInput):
 		httpapi.WriteError(w, 400, httpapi.CodeInvalidRequest, "Проверьте параметры экипировки", nil)
 	case errors.Is(err, equipment.ErrItemNotFound):

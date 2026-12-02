@@ -234,7 +234,7 @@ export async function checkCombatContract() {
   if (state.battle) {
     state.battle.id satisfies string
     state.battle.npc.hp_current.toFixed()
-    state.battle.status satisfies 'active' | 'retreated' | 'defeated' | 'won' | 'expired'
+    state.battle.status satisfies 'active' | 'retreated' | 'defeated' | 'won' | 'expired' | 'surrendered' | 'operation_ended'
     // @ts-expect-error BIGINT IDs cannot be represented safely as JS numbers
     state.battle.id.toFixed()
   }

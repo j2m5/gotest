@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"gotest/internal/ability"
 	"gotest/internal/auth"
+	"gotest/internal/background"
 	"gotest/internal/character"
 	"gotest/internal/combat"
 	"gotest/internal/config"
@@ -21,6 +22,7 @@ import (
 	"gotest/internal/notification"
 	"gotest/internal/npc"
 	"gotest/internal/observability"
+	"gotest/internal/outpost"
 	"gotest/internal/presence"
 	"gotest/internal/realtime"
 	"gotest/internal/routes"
@@ -116,6 +118,8 @@ func run(logger *slog.Logger) error {
 	combatHub := realtime.NewCharacterHub(ctx, service, cfg.PublicURL)
 	combatRepository := db.NewCombatRepository(pool).WithNotifications(combatHub.NotifyCharacter)
 	combatWorker := combat.NewWorker(combatRepository, logger)
+	outposts := db.NewOutpostRepository(pool)
+	crafts := db.NewCraftingRepository(pool)
 	hub := realtime.New(ctx, service, cfg.PublicURL)
 	handler, err := routes.New(handlers.NewHandler(service, strings.HasPrefix(cfg.PublicURL, "https://"), service), handlers.NewCharacterHandler(characterService), middleware.NewMiddleware(service), routes.Options{
 		StaticDir: cfg.StaticDir, RequireStatic: cfg.AppEnv == "production", TrustedOrigin: cfg.PublicURL, TrustedProxies: cfg.TrustedProxies, Logger: logger,
@@ -124,6 +128,8 @@ func run(logger *slog.Logger) error {
 		Forum:        handlers.NewForumHandler(forumService),
 		Presence:     handlers.NewPresenceHandler(presence.NewService(db.NewPresenceRepository(pool))),
 		World:        handlers.NewWorldHandler(world.NewService(db.NewWorldRepository(pool))),
+		Outposts:     handlers.NewOutpostHandler(outposts),
+		Crafting:     handlers.NewCraftingHandler(crafts),
 		NPC:          handlers.NewNPCHandler(npc.NewService(db.NewNPCRepository(pool))),
 		Wallet:       handlers.NewWalletHandler(wallet.NewService(db.NewWalletRepository(pool))),
 		Merchant:     handlers.NewMerchantHandler(merchant.NewService(db.NewMerchantRepository(pool))),
@@ -146,9 +152,16 @@ func run(logger *slog.Logger) error {
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	workerDone := make(chan struct{})
 	combatDone := make(chan struct{})
+	outpostDone := make(chan struct{})
+	craftDone := make(chan struct{})
+	go func() {
+		defer close(craftDone)
+		background.Deliver(workerCtx, crafts.DeliverOne, logger, "craft delivery failed")
+	}()
 	go func() { defer close(workerDone); worker.Run(workerCtx) }()
 	go func() { defer close(combatDone); combatWorker.Run(workerCtx) }()
-	defer func() { stopWorker(); <-workerDone; <-combatDone }()
+	go func() { defer close(outpostDone); outpost.DeliverRewards(workerCtx, outposts, logger) }()
+	defer func() { stopWorker(); <-workerDone; <-combatDone; <-outpostDone; <-craftDone }()
 	finished := make(chan error, 1)
 	go func() { finished <- server.Serve(listener) }()
 	logger.Info("http_started", "port", cfg.AppPort, "mail_driver", cfg.Mail.Driver)

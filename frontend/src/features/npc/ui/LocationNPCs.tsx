@@ -16,8 +16,8 @@ export default function LocationNPCs({ accountId, characterId, locationId, onCon
   const { session, snapshot } = useCombat()
   const resources = useCharacterResources(snapshot.character ?? undefined)
   const navigate = useNavigate()
-  const attack = async (npcId: number) => {
-    const result = await session.begin(locationId, npcId)
+  const attack = async (npcId: number, assaultKey?: string) => {
+    const result = await session.begin(locationId, npcId, assaultKey)
     if (result) navigate(`/battle/${result.battle.id}`)
     else if (!session.getSnapshot().unconfirmed) reload()
   }
@@ -36,13 +36,14 @@ export default function LocationNPCs({ accountId, characterId, locationId, onCon
               <h3>{npc.name}</h3>
               <p className="npc-meta"><span>Уровень {npc.level}</span><span className={`npc-rank--${npc.rank}`}>{ranks[npc.rank]}</span><span>{kinds[npc.kind]}</span></p>
               <p className="npc-description">{npc.description}</p>
+              {npc.outpost_assault_key && <p className="muted">Гарнизон форпоста · Победа ослабляет укрепление.</p>}
               {npc.victory_achievement && <p className="npc-achievement" data-npc-achievement={npc.victory_achievement.code}>
                 <strong>Достижение «{npc.victory_achievement.name}»</strong>{' '}
                 {npc.victory_achievement.earned
                   ? <span className="npc-achievement-earned">Получено на аккаунте</span>
                   : <>За первую победу на аккаунте · {currencyNames.cartel_coins} {formatAmount(npc.victory_achievement.cartel_coins, true)}</>}
               </p>}
-              <Button className="npc-attack" data-attack-npc={npc.id} disabled={unavailable} onClick={() => void attack(npc.id)}>Атаковать</Button>
+              <Button className="npc-attack" data-attack-npc={npc.id} disabled={unavailable} onClick={() => void attack(npc.id, npc.outpost_assault_key)}>Атаковать</Button>
             </div>
           </li>)}</ul>}
   </section>

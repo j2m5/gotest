@@ -84,6 +84,11 @@ func (r *CombatRepository) processDueBattle(ctx context.Context, tx pgx.Tx, batt
 	if err != nil {
 		return false, err
 	}
+	// Locking a stale front can atomically end its guard battles. Report that
+	// work so the worker continues draining and publishes the terminal state.
+	if b.Status == combat.Surrendered || b.Status == combat.OperationEnded {
+		return true, nil
+	}
 	before, err := loadExecution(ctx, tx, b)
 	if err != nil {
 		return false, err
@@ -91,6 +96,13 @@ func (r *CombatRepository) processDueBattle(ctx context.Context, tx pgx.Tx, batt
 	at, err := resourceClock(ctx, tx)
 	if err != nil {
 		return false, err
+	}
+	before, err = refreshOutpostExecution(ctx, tx, before)
+	if err != nil {
+		return false, err
+	}
+	if before.Battle.Status == combat.OperationEnded || before.Battle.Status == combat.Surrendered {
+		return true, nil
 	}
 	f, events, err := combat.Advance(before, at)
 	if err != nil {

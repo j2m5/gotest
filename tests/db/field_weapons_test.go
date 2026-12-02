@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,8 +29,12 @@ func TestFieldWeaponClassCatalogAndSources(t *testing.T) {
 	names := map[string]bool{}
 	for _, class := range classes.Classes {
 		weapons, err := catalog.CatalogForClass(ctx, class.ID, 5)
-		if err != nil || len(weapons) != 3 {
-			t.Fatalf("%s: expected starter and two upgrades, got %d: %v", class.Code, len(weapons), err)
+		if err != nil || len(weapons) != 5 {
+			t.Fatalf("%s: expected starter, field, trophy and two crafted weapons, got %d: %v", class.Code, len(weapons), err)
+		}
+		weapons = slices.DeleteFunc(weapons, func(w item.Template) bool { return strings.HasPrefix(w.Code, "craft_") })
+		if len(weapons) != 3 {
+			t.Fatalf("%s: expected three original weapon models, got %d", class.Code, len(weapons))
 		}
 		for _, weapon := range weapons {
 			if names[weapon.Name] || weapon.Name == "" || weapon.Icon != "images/items/"+weapon.Code+".png" {

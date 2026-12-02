@@ -1,4 +1,13 @@
 .world-intro { margin: 0 0 var(--space-3); }
+.world-order { padding: var(--space-3); margin-bottom: var(--space-3); border: var(--divider); border-radius: var(--radius-control); background: var(--color-surface-raised); overflow-wrap: anywhere; }
+.world-order h2 { margin: var(--space-1) 0 var(--space-2); font-size: 1.15rem; }
+.world-order p { margin: var(--space-2) 0; }
+.world-order .muted { font-size: .85rem; }
+.world-order-counter { font-weight: 600; }
+.world-order progress { display: block; width: 100%; height: .75rem; accent-color: var(--color-accent); }
+.world-order .ui-button { max-width: 100%; white-space: normal; }
+.world-invasion-scale { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-1); color: var(--color-muted); font-size: .8rem; }
+.world-invasion-scale span:last-child { text-align: right; }
 .world-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
 .world-filters label { display: grid; gap: var(--space-1); min-width: 0; color: var(--color-muted); font-size: .9rem; }
 .world-filters .ui-field { width: 100%; }
@@ -31,3 +40,8 @@
 .location-list p { margin: var(--space-2) 0; }
 .location-level { font-size: .85rem; }
 .location-list, .location-detail, .location-current { overflow-wrap: anywhere; }
+.outpost-card { border: var(--divider); border-radius: var(--radius-control); background: var(--color-surface-raised); padding: var(--space-3); margin: var(--space-3) 0; min-width: 0; overflow-wrap: anywhere; }
+.outpost-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
+.outpost-heading h3 { font-size: 1rem; margin: 0; }
+.outpost-card p { margin: var(--space-2) 0; font-size: .85rem; }
+.outpost-card .ui-button { max-width: 100%; white-space: normal; }

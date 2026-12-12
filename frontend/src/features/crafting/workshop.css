@@ -7,4 +7,4 @@
 .craft-recipe { margin-block: 16px; }
 .craft-recipe label { display: block; margin-block: 6px; }
 .craft-recipe select { max-width: 100%; }
-.craft-discovery { color: var(--color-accent); }
+.craft-list .craft-discovery { color: var(--color-accent); }

@@ -26,35 +26,23 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	for _, classID := range append(classIDs, 2147483647) {
+	// Per-level additions keep the expected cumulative inventory at higher levels
+	// independent of the catalog query while making new equipment easy to account for.
+	unlocks := []struct{ level, items int }{
+		{1, 1}, {5, 4}, {7, 1}, {10, 12}, {15, 6}, {20, 8},
+		{25, 2}, {30, 2}, {35, 2}, {40, 2}, {45, 2},
+	}
+	const unknownClass = 2147483647
+	for _, classID := range append(classIDs, unknownClass) {
 		for _, level := range []int{0, 1, 4, 5, 6, 7, 9, 10, 14, 15, 16, 19, 20, 24, 25, 29, 30, 34, 35, 39, 40, 41, 44, 45, 46, 50} {
 			items, err := repository.CatalogForClass(ctx, classID, level)
 			var want int
-			switch {
-			case classID == 2147483647 || level < 1:
-				want = 0
-			case level < 5:
-				want = 1
-			case level < 7:
-				want = 5
-			case level < 10:
-				want = 6
-			case level < 15:
-				want = 18
-			case level < 20:
-				want = 22
-			case level < 25:
-				want = 24
-			case level < 30:
-				want = 26
-			case level < 35:
-				want = 28
-			case level < 40:
-				want = 30
-			case level < 45:
-				want = 32
-			default:
-				want = 34
+			if classID != unknownClass {
+				for _, group := range unlocks {
+					if group.level <= level {
+						want += group.items
+					}
+				}
 			}
 			if err != nil || items == nil || len(items) != want {
 				t.Fatalf("class %d level %d: got %d items, want %d: %v", classID, level, len(items), want, err)

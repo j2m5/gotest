@@ -14,7 +14,7 @@ export default function Trainer({ data, disabled, act }: Props) {
   return <section aria-label="Тренер профессий">
     <p>Производственная профессия {production ? '1' : '0'} из 1 · Вспомогательные {supportCount} из 2</p>
     {recipes.length > 0 && <><h2>Базовые рецепты</h2><ul className="craft-list">{recipes.map(r =>
-      <li key={r.id}><div><strong>{r.name}</strong><p>Навык {r.min_skill} · {r.price_credits} кредита</p></div>
+      <li key={r.id}><div><strong>{r.name}</strong><p>Грейд {r.grade} · Навык {r.min_skill} · {r.price_credits} кр.</p></div>
         {r.learned ? <span>Изучен</span> : <Button data-train-recipe={r.id}
           disabled={disabled || BigInt(data.credits) < BigInt(r.price_credits) || (production?.skill ?? 0) < r.min_skill}
           onClick={() => act({ endpoint: 'train', body: { kind: 'recipe', target_id: r.id, expected_price: r.price_credits } })}>Изучить рецепт</Button>}</li>

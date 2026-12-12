@@ -2157,11 +2157,12 @@ components:
     CraftMaterial:
       type: object
       additionalProperties: false
-      required: [id, name, profession_id, quantity]
+      required: [id, name, profession_id, grade, quantity]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         profession_id: { type: integer, format: int32, minimum: 1 }
+        grade: { type: integer, format: int32, minimum: 1 }
         quantity: { type: string, pattern: '^[0-9]+$' }
     CraftMission:
       type: object
@@ -2178,6 +2179,17 @@ components:
         duration_seconds: { type: integer, format: int32, minimum: 1 }
         min_yield: { type: integer, format: int32, minimum: 1 }
         max_yield: { type: integer, format: int32, minimum: 1 }
+        discovery:
+          $ref: '#/components/schemas/CraftDiscovery'
+    CraftDiscovery:
+      type: object
+      description: Next eligible mission while idle. Attempts are shared by support skills within the same character, production profession and grade.
+      additionalProperties: false
+      required: [attempt, guaranteed_at, chance_bp]
+      properties:
+        attempt: { type: integer, format: int32, minimum: 1 }
+        guaranteed_at: { type: integer, format: int32, minimum: 1 }
+        chance_bp: { type: integer, format: int32, minimum: 1, maximum: 10000, description: Effective chance in basis points. }
     CraftIngredient:
       type: object
       additionalProperties: false
@@ -2188,12 +2200,13 @@ components:
     CraftRecipe:
       type: object
       additionalProperties: false
-      required: [id, name, profession_id, source, min_skill, price_credits, duration_seconds, learned, ingredients, outputs]
+      required: [id, name, profession_id, source, grade, min_skill, price_credits, duration_seconds, learned, ingredients, outputs]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         profession_id: { type: integer, format: int32, minimum: 1 }
         source: { type: string, enum: [trainer, discovery] }
+        grade: { type: integer, format: int32, minimum: 1 }
         min_skill: { type: integer, format: int32, minimum: 1 }
         price_credits: { type: integer, format: int32, minimum: 0 }
         duration_seconds: { type: integer, format: int32, minimum: 1 }

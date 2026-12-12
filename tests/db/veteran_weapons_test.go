@@ -140,21 +140,21 @@ func TestVeteranWeaponCatalogAndMixedLoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var weapons []item.Template
+		weapons := make(map[string]item.Template)
 		for _, template := range items {
 			if template.RequiredLevel == 15 && template.Slot == "main_hand" {
-				weapons = append(weapons, template)
+				weapons[template.Code] = template
 			}
 		}
-		if len(weapons) != 3 {
-			t.Fatalf("%s: expected three level-15 weapons, got %d", class.Code, len(weapons))
+		if len(weapons) != 5 {
+			t.Fatalf("%s: expected two shop, one trophy and two crafted level-15 weapons, got %d", class.Code, len(weapons))
 		}
-		for i, tier := range []struct {
+		for _, tier := range []struct {
 			code, quality                       string
 			damage, power, speed, price, resale int
 		}{{"field", "premium", 8, 16, 0, 75, 18}, {"swift", "premium", 7, 14, 480, 75, 18}, {"trophy", "prototype", 12, 24, 0, 0, 25}} {
-			w := weapons[i]
-			if w.Code != class.Code+"_"+tier.code+"_weapon_15" || w.Slot != "main_hand" || w.RequiredLevel != 15 ||
+			w, found := weapons[class.Code+"_"+tier.code+"_weapon_15"]
+			if !found || w.Slot != "main_hand" || w.RequiredLevel != 15 ||
 				w.Quality != tier.quality || w.WeaponDamage != tier.damage || w.Stats != (item.Stats{ForceTechPower: tier.power, Alacrity: tier.speed}) ||
 				w.Name == "" || names[w.Name] || w.Icon != "images/items/"+w.Code+".png" ||
 				len(w.SourceID) != 20 || !strings.HasPrefix(w.SourceURL, "https://swtor.jedipedia.net/en/itm/") {

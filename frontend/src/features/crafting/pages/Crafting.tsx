@@ -5,7 +5,7 @@ import { Alert, Breadcrumbs, Button } from '../../../shared/ui/kit'
 import { useCharacterCatalog } from '../../character/model/useCharacterCatalog'
 import GameLayout from '../../character/ui/GameLayout'
 import { useWorkshop } from '../model/useWorkshop'
-import { duration, secondsLeft, type Workshop } from '../model/workshop'
+import { discoveryLabel, duration, secondsLeft, type Workshop } from '../model/workshop'
 import Recipes from '../ui/Recipes'
 import Trainer from '../ui/Trainer'
 import '../workshop.css'
@@ -46,12 +46,15 @@ function WorkshopContents({ accountId, characterId, classId, classNames, before 
           >{label}</Link>)}
       </nav>
       {tab === 'trainer' && <Trainer data={data} disabled={locked} act={action => void submit(action)} />}
-      {tab === 'missions' && <section aria-label="Ресурсные миссии">{data.missions.length ? <ul className="craft-list">{data.missions.map(m => {
+      {tab === 'missions' && <section aria-label="Ресурсные миссии">
+        {data.missions.some(m => m.discovery) && <p>У миссий одного грейда общий счётчик попыток найти улучшенную схему.</p>}
+        {data.missions.length ? <ul className="craft-list">{data.missions.map(m => {
         const material = data.materials.find(s => s.id === m.material_id)
         const profession = data.professions.find(p => p.id === m.profession_id)
         const affordable = BigInt(data.credits) >= BigInt(m.price_credits)
         return <li key={m.id}><div><strong>{m.name}</strong><p>{profession?.name} · Грейд {m.grade} · Навык {m.min_skill}</p>
-          <p>{material?.name} × {m.min_yield}–{m.max_yield} · {duration(m.duration_seconds)} · {m.price_credits} кр.</p></div>
+          <p>{material?.name} × {m.min_yield}–{m.max_yield} · {duration(m.duration_seconds)} · {m.price_credits} кр.</p>
+          {m.discovery && <p className="craft-discovery">{discoveryLabel(m.discovery)}</p>}</div>
           <Button data-start-mission={material?.name} disabled={locked || !!data.active || data.in_battle || !affordable || (profession?.skill ?? 0) < m.min_skill}
             onClick={() => void submit({ endpoint: 'start', body: { kind: 'mission', target_id: m.id, expected_price: m.price_credits } })}>
             {affordable ? 'Отправиться' : 'Недостаточно кредитов'}</Button></li>
@@ -79,6 +82,7 @@ function Countdown({deadline}: {deadline: number}) {
 }
 function Materials({data}: {data: Workshop}) {
   const held = data.materials.filter(m => BigInt(m.quantity) > 0n)
-  return held.length ? <ul className="craft-list" aria-label="Материалы в запасе">{held.map(m => <li key={m.id}>{m.name}<strong>{m.quantity}</strong></li>)}</ul>
+  return held.length ? <ul className="craft-list" aria-label="Материалы в запасе">{held.map(m =>
+    <li key={m.id}><div>{m.name}<p>Грейд {m.grade}</p></div><strong>{m.quantity}</strong></li>)}</ul>
     : <p>Запас пуст. Материалы поступают сюда после ресурсных миссий.</p>
 }

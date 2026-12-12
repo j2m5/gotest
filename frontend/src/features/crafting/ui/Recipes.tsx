@@ -30,7 +30,7 @@ function RecipeCard({ data, recipe, classId, classNames, blocked, act }: Props &
       {recipe.outputs.map(i => <option key={i.id} value={i.id}>{classNames.get(i.class_id) ?? i.name}</option>)}
     </Select></label>
     <ItemCard item={item}>
-      <div><p>{duration(recipe.duration_seconds)} · Требуемый навык {recipe.min_skill}</p>
+      <div><p>Грейд {recipe.grade} · Требуемый навык {recipe.min_skill} · {duration(recipe.duration_seconds)}</p>
         <ul className="craft-cost">{recipe.ingredients.map(cost => {
           const material = data.materials.find(m => m.id === cost.material_id)
           return <li key={cost.material_id}>{material?.name} — {material?.quantity ?? '0'} из {cost.quantity}</li>

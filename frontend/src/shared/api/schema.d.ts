@@ -1611,6 +1611,8 @@ export interface components {
             name: string;
             /** Format: int32 */
             profession_id: number;
+            /** Format: int32 */
+            grade: number;
             quantity: string;
         };
         CraftMission: {
@@ -1633,6 +1635,19 @@ export interface components {
             min_yield: number;
             /** Format: int32 */
             max_yield: number;
+            discovery?: components["schemas"]["CraftDiscovery"];
+        };
+        /** @description Next eligible mission while idle. Attempts are shared by support skills within the same character, production profession and grade. */
+        CraftDiscovery: {
+            /** Format: int32 */
+            attempt: number;
+            /** Format: int32 */
+            guaranteed_at: number;
+            /**
+             * Format: int32
+             * @description Effective chance in basis points.
+             */
+            chance_bp: number;
         };
         CraftIngredient: {
             /** Format: int32 */
@@ -1648,6 +1663,8 @@ export interface components {
             profession_id: number;
             /** @enum {string} */
             source: "trainer" | "discovery";
+            /** Format: int32 */
+            grade: number;
             /** Format: int32 */
             min_skill: number;
             /** Format: int32 */

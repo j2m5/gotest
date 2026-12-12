@@ -22,7 +22,29 @@ var (
 )
 var requestKey = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:._/-]{0,127}$`)
 
-// Discovered compares a uniform roll in [0,10000) with a catalog probability in basis points.
+const DiscoveryGuarantee = 20
+
+type Discovery struct {
+	Attempt      int `json:"attempt"`
+	GuaranteedAt int `json:"guaranteed_at"`
+	ChanceBP     int `json:"chance_bp"`
+}
+
+// NextDiscovery calculates the next roll using only completed, eligible misses.
+// A zero catalog chance disables discovery for this mission.
+func NextDiscovery(baseBP, misses int) *Discovery {
+	if baseBP <= 0 {
+		return nil
+	}
+	attempt := min(misses, DiscoveryGuarantee-1) + 1
+	chance := min(10000, baseBP+200*max(0, attempt-6))
+	if attempt == DiscoveryGuarantee {
+		chance = 10000
+	}
+	return &Discovery{Attempt: attempt, GuaranteedAt: DiscoveryGuarantee, ChanceBP: chance}
+}
+
+// Discovered compares a uniform roll in [0,10000) with a probability in basis points.
 func Discovered(chance, roll int) bool { return roll >= 0 && roll < chance && roll < 10000 }
 
 type TrainInput struct {
@@ -56,19 +78,21 @@ type Material struct {
 	ID           int    `json:"id"`
 	Name         string `json:"name"`
 	ProfessionID int    `json:"profession_id"`
+	Grade        int    `json:"grade"`
 	Quantity     int64  `json:"quantity,string"`
 }
 type Mission struct {
-	ID           int    `json:"id"`
-	Name         string `json:"name"`
-	ProfessionID int    `json:"profession_id"`
-	MaterialID   int    `json:"material_id"`
-	Grade        int    `json:"grade"`
-	Skill        int    `json:"min_skill"`
-	Price        int    `json:"price_credits"`
-	Seconds      int    `json:"duration_seconds"`
-	Min          int    `json:"min_yield"`
-	Max          int    `json:"max_yield"`
+	ID           int        `json:"id"`
+	Name         string     `json:"name"`
+	ProfessionID int        `json:"profession_id"`
+	MaterialID   int        `json:"material_id"`
+	Grade        int        `json:"grade"`
+	Skill        int        `json:"min_skill"`
+	Price        int        `json:"price_credits"`
+	Seconds      int        `json:"duration_seconds"`
+	Min          int        `json:"min_yield"`
+	Max          int        `json:"max_yield"`
+	Discovery    *Discovery `json:"discovery,omitempty"`
 }
 type Ingredient struct {
 	MaterialID int `json:"material_id"`
@@ -79,6 +103,7 @@ type Recipe struct {
 	Name         string          `json:"name"`
 	ProfessionID int             `json:"profession_id"`
 	Source       string          `json:"source"`
+	Grade        int             `json:"grade"`
 	Skill        int             `json:"min_skill"`
 	Price        int             `json:"price_credits"`
 	Seconds      int             `json:"duration_seconds"`

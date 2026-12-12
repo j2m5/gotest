@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CraftCommands, recipeStock, secondsLeft } from '../../frontend/src/features/crafting/model/workshop.ts'
+import { CraftCommands, discoveryLabel, recipeStock, secondsLeft } from '../../frontend/src/features/crafting/model/workshop.ts'
+
+test('mission hint uses the server chance and identifies the guaranteed attempt', () => {
+  const first = { attempt: 1, guaranteed_at: 20, chance_bp: 500 }
+  assert.equal(discoveryLabel(first), 'Шанс схемы — 5% · Попытка 1 из 20')
+  assert.equal(discoveryLabel({ ...first, attempt: 7, chance_bp: 700 }), 'Шанс схемы — 7% · Попытка 7 из 20')
+  assert.equal(discoveryLabel({ ...first, chance_bp: 525 }), 'Шанс схемы — 5,25% · Попытка 1 из 20')
+  assert.equal(discoveryLabel({ ...first, attempt: 20, chance_bp: 10000 }), 'Схема гарантирована · Попытка 20 из 20')
+})
 
 test('a lost crafting response survives reload under the same character and request key', () => {
   const values = new Map()

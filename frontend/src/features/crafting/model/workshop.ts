@@ -48,6 +48,11 @@ export class CraftCommands {
   }
 }
 
+export function discoveryLabel({ attempt, guaranteed_at, chance_bp }: Schemas['CraftDiscovery']) {
+  const chance = chance_bp === 10000 ? 'Схема гарантирована' : `Шанс схемы — ${(chance_bp / 100).toLocaleString('ru-RU')}%`
+  return `${chance} · Попытка ${attempt} из ${guaranteed_at}`
+}
+
 export function recipeStock(recipe: Pick<Recipe, 'ingredients'>, materials: Pick<Schemas['CraftMaterial'], 'id' | 'quantity'>[]) {
   return recipe.ingredients.length > 0 && recipe.ingredients.every(cost =>
     BigInt(materials.find(m => m.id === cost.material_id)?.quantity ?? '0') >= BigInt(cost.quantity))

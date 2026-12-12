@@ -97,19 +97,15 @@ func (r *CraftingRepository) planMission(ctx context.Context, tx pgx.Tx, in craf
 	p.material = &material
 	quantity := minYield + rand.IntN(maxYield-minYield+1)
 	p.quantity = &quantity
-	rows, err := tx.Query(ctx, `SELECT r.id FROM craft_recipes r JOIN character_professions c ON c.profession_id=r.profession_id
- WHERE c.character_id=$1 AND r.grade=$2 AND r.source='discovery' AND NOT EXISTS
- (SELECT FROM character_recipes cr WHERE cr.character_id=$1 AND cr.recipe_id=r.id) ORDER BY r.id`, in.CharacterID, grade)
+	pools, err := craftDiscoveries(ctx, tx, in.CharacterID, grade)
 	if err != nil {
 		return nil, err
 	}
-	candidates, err := pgx.CollectRows(rows, pgx.RowTo[int])
-	if err != nil {
-		return nil, err
-	}
-	p.eligible = len(candidates) > 0
-	if p.eligible && crafting.Discovered(chance, rand.IntN(10000)) {
-		candidate := candidates[rand.IntN(len(candidates))]
+	pool := pools[grade]
+	discovery := pool.next(chance)
+	p.eligible = discovery != nil
+	if p.eligible && crafting.Discovered(discovery.ChanceBP, rand.IntN(10000)) {
+		candidate := pool.recipes[rand.IntN(len(pool.recipes))]
 		p.discovery = &candidate
 	}
 	return p, nil

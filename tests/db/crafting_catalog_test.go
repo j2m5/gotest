@@ -19,17 +19,17 @@ func TestCraftingGradeOneCatalog(t *testing.T) {
       (SELECT count(*) FROM craft_professions WHERE kind='gathering'),
       (SELECT count(*) FROM craft_professions WHERE kind='mission'),
       (SELECT count(*) FROM craft_missions WHERE grade=1 AND price_credits=5 AND duration_seconds=60 AND min_yield=2 AND max_yield=4),
-      (SELECT count(DISTINCT material_id) FROM craft_missions),
-      (SELECT count(*) FROM craft_recipes WHERE source='trainer'),
-      (SELECT count(*) FROM craft_recipes WHERE source='discovery'),
-      (SELECT count(*) FROM craft_recipe_outputs)`).Scan(&crafts, &gathering, &missions, &paid, &materials, &base, &rare, &outputs)
+      (SELECT count(DISTINCT material_id) FROM craft_missions WHERE grade=1),
+      (SELECT count(*) FROM craft_recipes WHERE grade=1 AND source='trainer'),
+      (SELECT count(*) FROM craft_recipes WHERE grade=1 AND source='discovery'),
+      (SELECT count(*) FROM craft_recipe_outputs o JOIN craft_recipes r ON r.id=o.recipe_id WHERE r.grade=1)`).Scan(&crafts, &gathering, &missions, &paid, &materials, &base, &rare, &outputs)
 	if err != nil || [7]int{crafts, gathering, missions, paid, materials, base, rare} != [7]int{6, 4, 4, 8, 8, 6, 6} || outputs != 64 {
 		t.Fatalf("grade one catalog: %v; got %v outputs %d", err, []int{crafts, gathering, missions, paid, materials, base, rare}, outputs)
 	}
 	var invalid int
-	if err = s.pool.QueryRow(ctx, `SELECT count(*) FROM craft_recipes r WHERE
+	if err = s.pool.QueryRow(ctx, `SELECT count(*) FROM craft_recipes r WHERE r.grade=1 AND (
       (SELECT count(*) FROM craft_recipe_ingredients g JOIN craft_missions m ON m.material_id=g.material_id AND m.grade=r.grade WHERE g.recipe_id=r.id)<>2 OR
-      NOT EXISTS(SELECT 1 FROM craft_recipe_outputs x JOIN item_templates t ON t.id=x.item_template_id WHERE x.recipe_id=r.id AND t.quality=CASE r.source WHEN 'trainer' THEN 'prototype' ELSE 'artifact' END)`).Scan(&invalid); err != nil || invalid != 0 {
+      NOT EXISTS(SELECT 1 FROM craft_recipe_outputs x JOIN item_templates t ON t.id=x.item_template_id WHERE x.recipe_id=r.id AND t.quality=CASE r.source WHEN 'trainer' THEN 'prototype' ELSE 'artifact' END))`).Scan(&invalid); err != nil || invalid != 0 {
 		t.Fatalf("uncraftable recipes: %d %v", invalid, err)
 	}
 	rows, err := s.pool.Query(ctx, `SELECT DISTINCT t.icon FROM craft_recipe_outputs o JOIN item_templates t ON t.id=o.item_template_id`)
@@ -118,13 +118,19 @@ func TestCraftingBalanceMatchesTrophiesAndBothWornImplants(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := view.Attributes.Total
-	for tier, expected := range []struct {
-		source                    string
-		mastery, endurance, power int
-	}{{"trainer", 6, 4, 2}, {"discovery", 9, 6, 3}} {
+	for _, expected := range []struct {
+		suffix                           string
+		level, mastery, endurance, power int
+	}{
+		{"trainer", 10, 6, 4, 2}, {"discovery", 10, 9, 6, 3},
+		{"grade2_trainer", 20, 11, 6, 4}, {"grade2_discovery", 20, 12, 8, 4},
+	} {
+		if _, err := s.pool.Exec(ctx, "UPDATE characters SET level=$1 WHERE id=1", expected.level); err != nil {
+			t.Fatal(err)
+		}
 		for _, part := range []struct{ slot, prof string }{{"implant_1", "biochem"}, {"implant_2", "biochem"}, {"ear", "cybertech"}} {
 			var id int64
-			code := "craft_" + part.prof + "_" + expected.source + "_sith_warrior"
+			code := "craft_" + part.prof + "_" + expected.suffix + "_sith_warrior"
 			if err = s.pool.QueryRow(ctx, `INSERT INTO character_items(character_id,item_template_id) SELECT 1,id FROM item_templates WHERE code=$1 RETURNING id`, code).Scan(&id); err != nil {
 				t.Fatal(err)
 			}
@@ -135,7 +141,7 @@ func TestCraftingBalanceMatchesTrophiesAndBothWornImplants(t *testing.T) {
 		}
 		total := view.Attributes.Total
 		if total.Mastery-base.Mastery != expected.mastery || total.Endurance-base.Endurance != expected.endurance || total.Power-base.Power != expected.power {
-			t.Fatalf("tier %d: base %+v, equipped %+v", tier, base, total)
+			t.Fatalf("%s: base %+v, equipped %+v", expected.suffix, base, total)
 		}
 	}
 }

@@ -1,0 +1,1 @@
+DROP INDEX crafting_discovery_history;

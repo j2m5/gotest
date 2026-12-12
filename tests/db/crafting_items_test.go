@@ -22,7 +22,7 @@ func TestCraftingAllProfessionsMakeAndDiscoverEquipment(t *testing.T) {
 			for pass := range 2 {
 				for _, p := range []string{tc.first, tc.second} {
 					var mid int
-					if err := s.pool.QueryRow(ctx, `SELECT m.id FROM craft_missions m JOIN craft_materials s ON s.id=m.material_id JOIN craft_professions p ON p.id=s.profession_id WHERE p.code=$1`, p).Scan(&mid); err != nil {
+					if err := s.pool.QueryRow(ctx, `SELECT m.id FROM craft_missions m JOIN craft_materials s ON s.id=m.material_id JOIN craft_professions p ON p.id=s.profession_id WHERE p.code=$1 AND m.grade=1`, p).Scan(&mid); err != nil {
 						t.Fatal(err)
 					}
 					key := p

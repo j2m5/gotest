@@ -9,6 +9,13 @@ import (
 	"gotest/internal/item"
 )
 
+// Level 50 equipment comes from endgame content. Apply the limit to the
+// output, never to the crafter. Keep recipes with other eligible variants.
+const craftableItems = "(SELECT * FROM item_templates WHERE required_level <= 49)"
+
+const hasCraftableOutput = `EXISTS (SELECT FROM craft_recipe_outputs o
+ JOIN ` + craftableItems + ` t ON t.id=o.item_template_id WHERE o.recipe_id=r.id)`
+
 func craftRows[T any](ctx context.Context, tx pgx.Tx, query string, mapRow pgx.RowToFunc[T], args ...any) ([]T, error) {
 	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
@@ -101,7 +108,8 @@ func craftMissions(ctx context.Context, tx pgx.Tx, id int, idle bool) ([]craftin
 func craftRecipes(ctx context.Context, tx pgx.Tx, id int) ([]crafting.Recipe, error) {
 	recipes, err := craftRows(ctx, tx, `SELECT r.id,r.name,r.profession_id,r.source,r.grade,r.min_skill,r.price_credits,r.duration_seconds,c.recipe_id IS NOT NULL
  FROM craft_recipes r LEFT JOIN character_recipes c ON c.character_id=$1 AND c.recipe_id=r.id
- WHERE r.source='trainer' OR c.recipe_id IS NOT NULL ORDER BY r.profession_id,r.grade,r.id`, func(row pgx.CollectableRow) (crafting.Recipe, error) {
+ WHERE (r.source='trainer' OR c.recipe_id IS NOT NULL) AND `+hasCraftableOutput+`
+ ORDER BY r.profession_id,r.grade,r.id`, func(row pgx.CollectableRow) (crafting.Recipe, error) {
 		r := crafting.Recipe{Ingredients: []crafting.Ingredient{}, Outputs: []item.Template{}}
 		err := row.Scan(&r.ID, &r.Name, &r.ProfessionID, &r.Source, &r.Grade, &r.Skill, &r.Price, &r.Seconds, &r.Learned)
 		return r, err
@@ -128,7 +136,7 @@ func craftRecipes(ctx context.Context, tx pgx.Tx, id int) ([]crafting.Recipe, er
 	if err != nil {
 		return nil, err
 	}
-	outputs, err := tx.Query(ctx, `SELECT o.recipe_id,`+itemColumns+` FROM craft_recipe_outputs o JOIN item_templates t ON t.id=o.item_template_id
+	outputs, err := tx.Query(ctx, `SELECT o.recipe_id,`+itemColumns+` FROM craft_recipe_outputs o JOIN `+craftableItems+` t ON t.id=o.item_template_id
  WHERE o.recipe_id=ANY($1) ORDER BY o.recipe_id,t.class_id`, ids)
 	if err != nil {
 		return nil, err

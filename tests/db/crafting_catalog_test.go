@@ -124,6 +124,9 @@ func TestCraftingBalanceMatchesTrophiesAndBothWornImplants(t *testing.T) {
 	}{
 		{"trainer", 10, 6, 4, 2}, {"discovery", 10, 9, 6, 3},
 		{"grade2_trainer", 20, 11, 6, 4}, {"grade2_discovery", 20, 12, 8, 4},
+		{"grade3_trainer", 30, 14, 8, 5}, {"grade3_discovery", 30, 15, 11, 5},
+		{"grade4_trainer", 40, 18, 11, 5}, {"grade4_discovery", 40, 18, 14, 6},
+		{"grade5_trainer", 49, 21, 15, 6}, {"grade5_discovery", 49, 22, 17, 7},
 	} {
 		if _, err := s.pool.Exec(ctx, "UPDATE characters SET level=$1 WHERE id=1", expected.level); err != nil {
 			t.Fatal(err)

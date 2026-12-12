@@ -27,6 +27,7 @@ func craftDiscoveries(ctx context.Context, tx pgx.Tx, id, grade int) (map[int]cr
  FROM character_professions c JOIN craft_recipes r ON r.profession_id=c.profession_id
  WHERE c.character_id=$1 AND c.production AND c.skill>=r.min_skill AND r.source='discovery'
    AND ($2::int=0 OR r.grade=$2)
+   AND `+hasCraftableOutput+`
    AND NOT EXISTS (SELECT FROM character_recipes cr WHERE cr.character_id=c.character_id AND cr.recipe_id=r.id)
  GROUP BY r.grade,c.created_at
 )

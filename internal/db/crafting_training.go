@@ -107,7 +107,8 @@ func (r *CraftingRepository) Train(ctx context.Context, a character.Actor, in cr
 		var owner int
 		err = tx.QueryRow(ctx, `SELECT r.name,r.price_credits,r.profession_id FROM craft_recipes r
  JOIN character_professions p ON p.profession_id=r.profession_id AND p.character_id=$1 AND p.skill>=r.min_skill
- WHERE r.id=$2 AND r.source='trainer' AND NOT EXISTS(SELECT FROM character_recipes WHERE character_id=$1 AND recipe_id=r.id) FOR SHARE OF r`, in.CharacterID, in.TargetID).Scan(&name, &price, &owner)
+ WHERE r.id=$2 AND r.source='trainer' AND `+hasCraftableOutput+`
+ AND NOT EXISTS(SELECT FROM character_recipes WHERE character_id=$1 AND recipe_id=r.id) FOR SHARE OF r`, in.CharacterID, in.TargetID).Scan(&name, &price, &owner)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, crafting.ErrUnavailable
 		}

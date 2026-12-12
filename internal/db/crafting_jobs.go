@@ -117,7 +117,8 @@ func planCraft(ctx context.Context, tx pgx.Tx, in crafting.StartInput) (*craftJo
  JOIN character_recipes cr ON cr.recipe_id=r.id AND cr.character_id=$1
  JOIN character_professions cp ON cp.character_id=cr.character_id AND cp.profession_id=r.profession_id
  JOIN craft_recipe_outputs o ON o.recipe_id=r.id AND o.item_template_id=$3
- WHERE r.id=$2 AND cp.skill>=r.min_skill FOR SHARE OF r`, in.CharacterID, in.TargetID, in.ItemTemplateID).Scan(&p.profession, &p.seconds)
+ JOIN `+craftableItems+` t ON t.id=o.item_template_id
+ WHERE r.id=$2 AND cp.skill>=r.min_skill FOR SHARE OF r,t`, in.CharacterID, in.TargetID, in.ItemTemplateID).Scan(&p.profession, &p.seconds)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, crafting.ErrUnavailable
 	}

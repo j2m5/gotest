@@ -30,11 +30,11 @@ func TestItemCatalogFiltersClassAndRequiredLevel(t *testing.T) {
 	// independent of the catalog query while making new equipment easy to account for.
 	unlocks := []struct{ level, items int }{
 		{1, 1}, {5, 4}, {7, 1}, {10, 12}, {15, 6}, {20, 8},
-		{25, 2}, {30, 2}, {35, 2}, {40, 2}, {45, 2},
+		{25, 4}, {30, 8}, {35, 4}, {40, 8}, {45, 4}, {49, 6},
 	}
 	const unknownClass = 2147483647
 	for _, classID := range append(classIDs, unknownClass) {
-		for _, level := range []int{0, 1, 4, 5, 6, 7, 9, 10, 14, 15, 16, 19, 20, 24, 25, 29, 30, 34, 35, 39, 40, 41, 44, 45, 46, 50} {
+		for _, level := range []int{0, 1, 4, 5, 6, 7, 9, 10, 14, 15, 16, 19, 20, 24, 25, 29, 30, 34, 35, 39, 40, 41, 44, 45, 46, 48, 49, 50} {
 			items, err := repository.CatalogForClass(ctx, classID, level)
 			var want int
 			if classID != unknownClass {

@@ -129,7 +129,10 @@ func TestCraftingDiscoverySharedStreakAndGuarantee(t *testing.T) {
 	}
 	// A later catalog addition starts a new streak after the previous discovery.
 	mustExec(t, ctx, s, `INSERT INTO craft_recipes(code,name,profession_id,source,grade,min_skill,price_credits,duration_seconds)
- SELECT 'additional_discovery',name,profession_id,source,grade,min_skill,price_credits,duration_seconds FROM craft_recipes WHERE code='artifice_discovery'`)
+ SELECT 'additional_discovery',name,profession_id,source,grade,min_skill,price_credits,duration_seconds FROM craft_recipes WHERE code='artifice_discovery';
+ INSERT INTO craft_recipe_outputs(recipe_id,item_template_id)
+ SELECT r.id,t.id FROM craft_recipes r CROSS JOIN item_templates t
+ WHERE r.code='additional_discovery' AND t.code='craft_artifice_discovery_sith_warrior'`)
 	v = view()
 	assertCraftDiscovery(t, v, rubat, 1, 500)
 	assertCraftDiscovery(t, v, fire, 0, 0)
